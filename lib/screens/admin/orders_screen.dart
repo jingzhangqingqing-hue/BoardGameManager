@@ -27,8 +27,10 @@ class _OrdersScreenState extends State<OrdersScreen>
   }
 
   Future<void> _loadOrders() async {
-    final storeId =
-        Provider.of<StoreProvider>(context, listen: false).currentStore?.id;
+    final storeId = Provider.of<StoreProvider>(
+      context,
+      listen: false,
+    ).currentStore?.id;
     if (storeId == null) {
       setState(() {
         _loading = false;
@@ -89,27 +91,33 @@ class _OrdersScreenState extends State<OrdersScreen>
           margin: const EdgeInsets.only(bottom: 12),
           child: ListTile(
             title: Text('订单 #${order.id.substring(order.id.length - 6)}'),
-            subtitle: Text('$itemsText\n¥${order.totalPrice.toStringAsFixed(0)}'),
+            subtitle: Text(
+              '$itemsText\n¥${order.totalPrice.toStringAsFixed(0)}',
+            ),
             isThreeLine: true,
             trailing: status == 'pending'
                 ? ElevatedButton(
                     onPressed: () async {
                       await _orderService.updateOrderStatus(
-                          order.id, 'processing');
+                        order.id,
+                        'processing',
+                      );
                       await _loadOrders();
                     },
                     child: const Text('处理'),
                   )
                 : status == 'processing'
-                    ? TextButton(
-                        onPressed: () async {
-                          await _orderService.updateOrderStatus(
-                              order.id, 'completed');
-                          await _loadOrders();
-                        },
-                        child: const Text('完成'),
-                      )
-                    : const Icon(Icons.check, color: AppTheme.successColor),
+                ? TextButton(
+                    onPressed: () async {
+                      await _orderService.updateOrderStatus(
+                        order.id,
+                        'completed',
+                      );
+                      await _loadOrders();
+                    },
+                    child: const Text('完成'),
+                  )
+                : const Icon(Icons.check, color: AppTheme.successColor),
           ),
         );
       },

@@ -47,10 +47,7 @@ class OrderItemCard extends StatelessWidget {
                     productName,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  Text(
-                    '¥$price',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
+                  Text('¥$price', style: TextStyle(color: Colors.grey[600])),
                 ],
               ),
             ),
@@ -81,7 +78,10 @@ class OrderItemCard extends StatelessWidget {
                   child: Text(
                     '$quantity',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),

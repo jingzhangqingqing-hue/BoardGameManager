@@ -4,6 +4,7 @@ class User {
   final String? wechatOpenid;
   final String? name;
   final String memberLevel;
+  final String role;
   final LinkedAccounts? linkedAccounts;
 
   User({
@@ -12,6 +13,7 @@ class User {
     this.wechatOpenid,
     this.name,
     this.memberLevel = 'normal',
+    this.role = 'customer',
     this.linkedAccounts,
   });
 
@@ -22,6 +24,7 @@ class User {
       wechatOpenid: map['wechatOpenid'],
       name: map['name'],
       memberLevel: map['memberLevel'] ?? 'normal',
+      role: map['role'] ?? 'customer',
       linkedAccounts: map['linkedAccounts'] != null
           ? LinkedAccounts.fromMap(map['linkedAccounts'])
           : null,
@@ -34,6 +37,7 @@ class User {
       'wechatOpenid': wechatOpenid,
       'name': name,
       'memberLevel': memberLevel,
+      'role': role,
       'linkedAccounts': linkedAccounts?.toMap(),
     };
   }
@@ -53,23 +57,34 @@ class LinkedAccounts {
   }
 
   Map<String, dynamic> toMap() {
-    return {
-      'bgg': bgg?.toMap(),
-      'jishi': jishi?.toMap(),
-    };
+    return {'bgg': bgg?.toMap(), 'jishi': jishi?.toMap()};
   }
 }
 
 class BggAccount {
   final String username;
   final String? oauthToken;
+  final bool syncEnabled;
+  final DateTime? lastSyncedAt;
+  final List<String> syncedGameIds;
 
-  BggAccount({required this.username, this.oauthToken});
+  BggAccount({
+    required this.username,
+    this.oauthToken,
+    this.syncEnabled = true,
+    this.lastSyncedAt,
+    this.syncedGameIds = const [],
+  });
 
   factory BggAccount.fromMap(Map<String, dynamic> map) {
     return BggAccount(
       username: map['username'],
       oauthToken: map['oauthToken'],
+      syncEnabled: map['syncEnabled'] ?? true,
+      lastSyncedAt: map['lastSyncedAt'] != null
+          ? DateTime.parse(map['lastSyncedAt'])
+          : null,
+      syncedGameIds: List<String>.from(map['syncedGameIds'] ?? []),
     );
   }
 
@@ -77,6 +92,9 @@ class BggAccount {
     return {
       'username': username,
       'oauthToken': oauthToken,
+      'syncEnabled': syncEnabled,
+      'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+      'syncedGameIds': syncedGameIds,
     };
   }
 }
@@ -84,13 +102,24 @@ class BggAccount {
 class JishiAccount {
   final String userId;
   final String? oauthToken;
+  final bool syncEnabled;
+  final DateTime? lastSyncedAt;
 
-  JishiAccount({required this.userId, this.oauthToken});
+  JishiAccount({
+    required this.userId,
+    this.oauthToken,
+    this.syncEnabled = true,
+    this.lastSyncedAt,
+  });
 
   factory JishiAccount.fromMap(Map<String, dynamic> map) {
     return JishiAccount(
       userId: map['userId'],
       oauthToken: map['oauthToken'],
+      syncEnabled: map['syncEnabled'] ?? true,
+      lastSyncedAt: map['lastSyncedAt'] != null
+          ? DateTime.parse(map['lastSyncedAt'])
+          : null,
     );
   }
 
@@ -98,6 +127,8 @@ class JishiAccount {
     return {
       'userId': userId,
       'oauthToken': oauthToken,
+      'syncEnabled': syncEnabled,
+      'lastSyncedAt': lastSyncedAt?.toIso8601String(),
     };
   }
 }

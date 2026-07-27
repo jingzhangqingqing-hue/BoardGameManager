@@ -5,10 +5,15 @@ import '../models/order.dart' as models;
 class OrderService {
   Future<List<models.Order>> getOrders(String userId) async {
     final repo = DemoRepository.instance..ensureSeeded();
-    return repo.orders.where((o) => o.oderId == userId).toList();
+    final orders = repo.orders.where((o) => o.userId == userId).toList();
+    orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return orders;
   }
 
-  Future<List<models.Order>> getStoreOrders(String storeId, {String? status}) async {
+  Future<List<models.Order>> getStoreOrders(
+    String storeId, {
+    String? status,
+  }) async {
     final repo = DemoRepository.instance..ensureSeeded();
     var list = repo.orders.where((o) => o.storeId == storeId).toList();
     if (status != null) {
@@ -20,16 +25,58 @@ class OrderService {
 
   Future<models.Order> createOrder(models.Order order) async {
     final repo = DemoRepository.instance..ensureSeeded();
+    if (order.items.isEmpty) {
+      throw StateError('请先选择商品');
+    }
+    final hasActiveSession =
+        order.sessionId != null &&
+        repo.sessions.any(
+          (session) =>
+              session.id == order.sessionId &&
+              session.userId == order.userId &&
+              session.storeId == order.storeId &&
+              session.status == 'active',
+        );
+    if (!hasActiveSession) {
+      throw StateError('请先在该门店签到');
+    }
+
+    final productIndexes = <String, int>{};
+    double totalPrice = 0;
+    for (final item in order.items) {
+      if (item.quantity <= 0) {
+        throw StateError('商品数量必须大于 0');
+      }
+      final productIndex = repo.products.indexWhere(
+        (product) =>
+            product.id == item.productId &&
+            product.storeId == order.storeId &&
+            product.status == 'available',
+      );
+      if (productIndex == -1) {
+        throw StateError('商品“${item.name}”已下架');
+      }
+      final product = repo.products[productIndex];
+      if (product.stock < item.quantity) {
+        throw StateError('商品“${product.name}”库存不足');
+      }
+      productIndexes[item.productId] = productIndex;
+      totalPrice += product.price * item.quantity;
+    }
+
+    for (final item in order.items) {
+      final productIndex = productIndexes[item.productId]!;
+      final product = repo.products[productIndex];
+      repo.products[productIndex] = product.copyWith(
+        stock: product.stock - item.quantity,
+      );
+    }
+
     final id = repo.nextId('order');
-    final newOrder = models.Order(
+    final newOrder = order.copyWith(
       id: id,
-      oderId: order.oderId,
-      sessionId: order.sessionId,
-      storeId: order.storeId,
-      items: order.items,
-      totalPrice: order.totalPrice,
-      status: order.status,
-      createdAt: order.createdAt,
+      totalPrice: totalPrice,
+      status: 'pending',
     );
     repo.orders.add(newOrder);
     return newOrder;
@@ -39,17 +86,7 @@ class OrderService {
     final repo = DemoRepository.instance..ensureSeeded();
     final index = repo.orders.indexWhere((o) => o.id == orderId);
     if (index == -1) return;
-    final old = repo.orders[index];
-    repo.orders[index] = models.Order(
-      id: old.id,
-      oderId: old.oderId,
-      sessionId: old.sessionId,
-      storeId: old.storeId,
-      items: old.items,
-      totalPrice: old.totalPrice,
-      status: status,
-      createdAt: old.createdAt,
-    );
+    repo.orders[index] = repo.orders[index].copyWith(status: status);
   }
 
   Future<List<models.Product>> getProducts(String storeId) async {

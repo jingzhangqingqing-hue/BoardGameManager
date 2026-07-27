@@ -47,7 +47,8 @@ class SeatsScreen extends StatelessWidget {
                       name: seat.name,
                       capacity: seat.capacity,
                       status: seat.status,
-                      onTap: () => _showSeatActions(context, seat, storeProvider),
+                      onTap: () =>
+                          _showSeatActions(context, seat, storeProvider),
                     );
                   },
                 ),
@@ -75,7 +76,10 @@ class SeatsScreen extends StatelessWidget {
               subtitle: Text('当前：${_statusLabel(seat.status)}'),
             ),
             ListTile(
-              leading: const Icon(Icons.check_circle, color: AppTheme.successColor),
+              leading: const Icon(
+                Icons.check_circle,
+                color: AppTheme.successColor,
+              ),
               title: const Text('设为空闲'),
               onTap: () async {
                 await storeProvider.updateSeatStatus(seat.id, 'available');
@@ -91,7 +95,10 @@ class SeatsScreen extends StatelessWidget {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.schedule, color: AppTheme.secondaryColor),
+              leading: const Icon(
+                Icons.schedule,
+                color: AppTheme.secondaryColor,
+              ),
               title: const Text('设为预约'),
               onTap: () async {
                 await storeProvider.updateSeatStatus(seat.id, 'booked');
@@ -120,7 +127,11 @@ class SeatsScreen extends StatelessWidget {
   Widget _buildLegend(String label, Color color) {
     return Row(
       children: [
-        Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 4),
         Text(label, style: const TextStyle(fontSize: 12)),
       ],

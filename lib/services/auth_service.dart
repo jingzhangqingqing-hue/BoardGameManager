@@ -11,17 +11,19 @@ class AuthService {
       phone: phone,
       name: '用户${phone.length > 4 ? phone.substring(phone.length - 4) : phone}',
       memberLevel: 'normal',
+      role: 'customer',
     );
     return repo.currentUser;
   }
 
-  Future<models.User?> signInAsGuest() async {
+  Future<models.User?> signInAsGuest({String role = 'customer'}) async {
     final repo = DemoRepository.instance..ensureSeeded();
     repo.currentUser = models.User(
       id: AppConfig.demoUserId,
       phone: '13800000000',
       name: '演示用户',
       memberLevel: 'normal',
+      role: role,
     );
     return repo.currentUser;
   }
@@ -33,6 +35,7 @@ class AuthService {
       wechatOpenid: openid,
       name: '微信用户',
       memberLevel: 'normal',
+      role: 'customer',
     );
     return repo.currentUser;
   }
@@ -56,9 +59,11 @@ class AuthService {
       wechatOpenid: current.wechatOpenid,
       name: data['name'] as String? ?? current.name,
       memberLevel: data['memberLevel'] as String? ?? current.memberLevel,
+      role: data['role'] as String? ?? current.role,
       linkedAccounts: data['linkedAccounts'] != null
           ? models.LinkedAccounts.fromMap(
-              data['linkedAccounts'] as Map<String, dynamic>)
+              data['linkedAccounts'] as Map<String, dynamic>,
+            )
           : current.linkedAccounts,
     );
   }

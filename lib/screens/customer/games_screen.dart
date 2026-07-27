@@ -4,11 +4,19 @@ import '../../config/theme.dart';
 import '../../models/game.dart';
 import '../../providers/game_provider.dart';
 import '../../widgets/game_card.dart';
+import 'game_detail_screen.dart';
 
 class GamesScreen extends StatefulWidget {
   final String storeId;
+  final String? sessionId;
+  final String? userId;
 
-  const GamesScreen({super.key, required this.storeId});
+  const GamesScreen({
+    super.key,
+    required this.storeId,
+    this.sessionId,
+    this.userId,
+  });
 
   @override
   State<GamesScreen> createState() => _GamesScreenState();
@@ -24,8 +32,10 @@ class _GamesScreenState extends State<GamesScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<GameProvider>(context, listen: false)
-          .loadGames(widget.storeId);
+      Provider.of<GameProvider>(
+        context,
+        listen: false,
+      ).loadGames(widget.storeId);
     });
   }
 
@@ -88,8 +98,9 @@ class _GamesScreenState extends State<GamesScreen> {
 
   Widget _buildGameList(List<Game> games) {
     final filtered = games.where((game) {
-      final matchesSearch =
-          game.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      final matchesSearch = game.name.toLowerCase().contains(
+        _searchQuery.toLowerCase(),
+      );
       final matchesCategory =
           _selectedCategory == '全部' || game.type == _selectedCategory;
       return matchesSearch && matchesCategory;
@@ -102,7 +113,10 @@ class _GamesScreenState extends State<GamesScreen> {
           children: [
             Icon(Icons.casino_outlined, size: 64, color: Colors.grey[400]),
             const SizedBox(height: 16),
-            Text('暂无游戏', style: TextStyle(color: Colors.grey[600], fontSize: 16)),
+            Text(
+              '暂无游戏',
+              style: TextStyle(color: Colors.grey[600], fontSize: 16),
+            ),
           ],
         ),
       );
@@ -119,7 +133,20 @@ class _GamesScreenState extends State<GamesScreen> {
           availableCount: game.availableCount,
           totalCount: game.totalCount,
           imageUrl: game.imageUrl,
-          onBorrow: game.availableCount > 0
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => GameDetailScreen(
+                game: game,
+                sessionId: widget.sessionId,
+                userId: widget.userId,
+              ),
+            ),
+          ),
+          onBorrow:
+              game.availableCount > 0 &&
+                  widget.sessionId != null &&
+                  widget.userId != null
               ? () => _borrowGame(context, game)
               : null,
         );
@@ -129,7 +156,11 @@ class _GamesScreenState extends State<GamesScreen> {
 
   Future<void> _borrowGame(BuildContext context, Game game) async {
     final provider = Provider.of<GameProvider>(context, listen: false);
-    final ok = await provider.borrowGame(game.id);
+    final ok = await provider.borrowGame(
+      gameId: game.id,
+      userId: widget.userId!,
+      sessionId: widget.sessionId!,
+    );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

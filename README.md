@@ -1,46 +1,65 @@
-# 桌游店 (boardgame_shop)
+# BoardGameManager
 
-Flutter 跨平台桌游店用户端 + 管理端应用。
+面向桌游连锁门店的 Flutter 顾客端与管理端应用。当前版本提供可独立运行
+的内存后端，业务服务边界可替换为 Firebase。
 
-## 功能
+## 已完成
 
-**顾客端**：门店浏览、预约座位、到店签到、实时计费、游戏库借还、桌游推荐问卷、个人中心
+### 顾客端
 
-**管理端**：座位管理、在场顾客、订单处理、游戏管理、库存预警
+- 手机号、微信和游客登录入口
+- 多门店浏览、座位状态、预约座位和时段冲突校验
+- 到店签到、预约识别、按人头实时计费和结算
+- 门店商品点单、服务端价格复核和库存扣减
+- 桌游库存搜索、详情、借用、归还
+- 基于人数、类型、时长、经验和玩法偏好的库存推荐
+- BGG XML API2 详情、搜索和个人收藏同步适配
+- 积分制、胜负制、身份制动态战绩表单与个人历史
+- BGG、集石账号绑定信息
+
+### 管理端
+
+- 连锁门店切换、座位状态和在场顾客
+- 订单待处理、制作中、已完成流转
+- 游戏库存新增、编辑、入库、报损、下架和低库存预警
+- 基于实际会话、订单和借用记录的营收、客流和热门游戏统计
+- 顾客与管理角色边界
 
 ## 运行
 
 ```bash
-cd boardgame_shop
 flutter pub get
-flutter run -d chrome --web-port=8080
+flutter run
 ```
 
-浏览器打开终端里打印的地址（或 `http://127.0.0.1:8080/`）。
+Web 调试：
 
-## 一打开就提示「missing or invalid authentication code」
+```bash
+flutter run -d chrome --web-port 8080
+```
 
-当前工程**已去掉 Firebase**，若仍一打开就报错，多半是**浏览器还在跑旧版 Flutter Web**（旧缓存 / Service Worker 里还带着 Firebase）。
+演示签到码为 `8888`。演示数据包含两家门店、座位、桌游、商品、会话和
+订单，重启应用后恢复初始状态。
 
-按顺序试：
+## 验证
 
-1. **完全关掉**该端口的 `flutter run`（终端里按 `q`），再执行一次 `flutter clean && flutter pub get && flutter run -d chrome`
-2. 用 **Chrome 无痕窗口** 打开同一地址
-3. 在 Chrome 里：`F12` → **Application** → **Storage** → **Clear site data**（勾选全部后清除）
-4. 项目已在 `web/index.html` 里对 `localhost` / `127.0.0.1` **自动注销 Service Worker 并清空 Cache Storage**，保存后重新 `flutter run` 再试
+```bash
+flutter analyze
+flutter test
+flutter build web --release
+```
 
-若错误出现在 **Cursor 内置 Simple Browser** 而非系统 Chrome，请改用 **系统 Chrome** 打开同一 URL。
+测试覆盖计费、预约冲突、下单扣库存、桌游借还、推荐排序、战绩保存和
+应用启动。
 
-## 演示模式
+## 数据接入
 
-应用使用**内存演示数据**（不连网后端）：
+当前运行时默认使用 `DemoRepository`，不依赖外部密钥。Firebase 安全规则、
+复合索引和生产接入步骤已放在：
 
-- 演示签到码：`8888`
-- 含 2 家门店、座位、游戏、订单等示例数据
+- `firestore.rules`
+- `firestore.indexes.json`
+- `docs/FIREBASE_SETUP.md`
 
-## 接入 Firebase（可选）
-
-1. 在 [Firebase Console](https://console.firebase.google.com) 创建项目
-2. 取消注释 `pubspec.yaml` 中的 `firebase_core` / `firebase_auth` / `cloud_firestore`
-3. 运行 `flutterfire configure` 生成 `lib/firebase_options.dart`
-4. 在 `main.dart` 中调用 `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` 并恢复各 `*Service` 中的云端逻辑
+完成 Firebase、微信开放平台和集石平台项目配置后，再将 `AuthService`、
+`StoreService`、`OrderService`、`GameService` 的存储实现替换为云端仓库。

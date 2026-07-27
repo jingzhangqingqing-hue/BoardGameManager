@@ -75,7 +75,10 @@ class GameCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: isAvailable
                           ? AppTheme.successColor.withValues(alpha: 0.1)
@@ -85,7 +88,9 @@ class GameCard extends StatelessWidget {
                     child: Text(
                       isAvailable ? '可借' : '已借完',
                       style: TextStyle(
-                        color: isAvailable ? AppTheme.successColor : AppTheme.errorColor,
+                        color: isAvailable
+                            ? AppTheme.successColor
+                            : AppTheme.errorColor,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -96,6 +101,16 @@ class GameCard extends StatelessWidget {
                     '剩余 $availableCount/$totalCount',
                     style: TextStyle(color: Colors.grey[600], fontSize: 11),
                   ),
+                  if (onBorrow != null) ...[
+                    const SizedBox(height: 4),
+                    IconButton(
+                      tooltip: '借用游戏',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onBorrow,
+                      icon: const Icon(Icons.output, size: 20),
+                      color: AppTheme.primaryColor,
+                    ),
+                  ],
                 ],
               ),
             ],

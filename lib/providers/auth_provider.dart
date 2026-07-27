@@ -14,13 +14,13 @@ class AuthProvider extends ChangeNotifier {
   String? get error => _error;
   bool get isLoggedIn => _user != null;
 
-  Future<void> signInAsGuest() async {
+  Future<void> signInAsGuest({String role = 'customer'}) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      _user = await _authService.signInAsGuest();
+      _user = await _authService.signInAsGuest(role: role);
     } catch (e) {
       _error = e.toString();
     }
@@ -84,31 +84,47 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> linkBggAccount(String username, String? oauthToken) async {
+  Future<void> linkBggAccount(
+    String username,
+    String? oauthToken, {
+    bool syncEnabled = true,
+    List<String> syncedGameIds = const [],
+  }) async {
     if (_user == null) return;
 
     final linkedAccounts = _user!.linkedAccounts ?? LinkedAccounts();
     final newLinkedAccounts = LinkedAccounts(
-      bgg: BggAccount(username: username, oauthToken: oauthToken),
+      bgg: BggAccount(
+        username: username,
+        oauthToken: oauthToken,
+        syncEnabled: syncEnabled,
+        lastSyncedAt: DateTime.now(),
+        syncedGameIds: syncedGameIds,
+      ),
       jishi: linkedAccounts.jishi,
     );
 
-    await updateProfile({
-      'linkedAccounts': newLinkedAccounts.toMap(),
-    });
+    await updateProfile({'linkedAccounts': newLinkedAccounts.toMap()});
   }
 
-  Future<void> linkJishiAccount(String userId, String? oauthToken) async {
+  Future<void> linkJishiAccount(
+    String userId,
+    String? oauthToken, {
+    bool syncEnabled = true,
+  }) async {
     if (_user == null) return;
 
     final linkedAccounts = _user!.linkedAccounts ?? LinkedAccounts();
     final newLinkedAccounts = LinkedAccounts(
       bgg: linkedAccounts.bgg,
-      jishi: JishiAccount(userId: userId, oauthToken: oauthToken),
+      jishi: JishiAccount(
+        userId: userId,
+        oauthToken: oauthToken,
+        syncEnabled: syncEnabled,
+        lastSyncedAt: DateTime.now(),
+      ),
     );
 
-    await updateProfile({
-      'linkedAccounts': newLinkedAccounts.toMap(),
-    });
+    await updateProfile({'linkedAccounts': newLinkedAccounts.toMap()});
   }
 }

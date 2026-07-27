@@ -23,8 +23,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final storeProvider =
-          Provider.of<StoreProvider>(context, listen: false);
+      final storeProvider = Provider.of<StoreProvider>(context, listen: false);
       if (storeProvider.stores.isEmpty) {
         await storeProvider.loadStores();
       }
@@ -60,13 +59,24 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    if (user?.role != 'admin') {
+      return Scaffold(
+        appBar: AppBar(title: const Text('管理端')),
+        body: const Center(child: Text('当前账号没有门店管理权限')),
+      );
+    }
     return Consumer<StoreProvider>(
       builder: (context, storeProvider, _) {
         final store = storeProvider.currentStore;
         final seats = storeProvider.seats;
-        final availableSeats =
-            seats.where((s) => s.status == 'available').length;
-        final activeCount = storeProvider.activeSessions.length;
+        final availableSeats = seats
+            .where((s) => s.status == 'available')
+            .length;
+        final activePeople = storeProvider.activeSessions.fold<int>(
+          0,
+          (total, session) => total + session.people,
+        );
 
         return Scaffold(
           appBar: AppBar(
@@ -79,12 +89,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               IconButton(
                 icon: const Icon(Icons.logout),
                 onPressed: () async {
-                  await Provider.of<AuthProvider>(context, listen: false)
-                      .signOut();
+                  await Provider.of<AuthProvider>(
+                    context,
+                    listen: false,
+                  ).signOut();
                   if (!context.mounted) return;
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(
-                        builder: (_) => const RoleSelectionScreen()),
+                      builder: (_) => const RoleSelectionScreen(),
+                    ),
                     (_) => false,
                   );
                 },
@@ -105,7 +118,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         color: AppTheme.primaryColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.store, color: AppTheme.primaryColor),
+                      child: const Icon(
+                        Icons.store,
+                        color: AppTheme.primaryColor,
+                      ),
                     ),
                     title: const Text('当前门店'),
                     subtitle: Text(store?.name ?? '请选择门店'),
@@ -119,7 +135,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     Expanded(
                       child: _StatCard(
                         title: '在场人数',
-                        value: '$activeCount',
+                        value: '$activePeople',
                         icon: Icons.people,
                       ),
                     ),

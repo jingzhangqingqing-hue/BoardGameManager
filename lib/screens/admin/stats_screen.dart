@@ -1,159 +1,200 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../config/theme.dart';
+import '../../providers/store_provider.dart';
+import '../../services/stats_service.dart';
 
-class StatsScreen extends StatelessWidget {
+class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
+
+  @override
+  State<StatsScreen> createState() => _StatsScreenState();
+}
+
+class _StatsScreenState extends State<StatsScreen> {
+  late Future<StoreStats>? _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    final storeId = context.read<StoreProvider>().currentStore?.id;
+    _stats = storeId == null ? null : StatsService().getStoreStats(storeId);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('数据统计')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: AppBar(
+        title: const Text('数据统计'),
+        actions: [
+          IconButton(
+            tooltip: '刷新',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _stats == null
+          ? const Center(child: Text('请先选择门店'))
+          : FutureBuilder<StoreStats>(
+              future: _stats,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: Text('统计数据加载失败'));
+                }
+                return _StatsBody(stats: snapshot.data!);
+              },
+            ),
+    );
+  }
+
+  void _refresh() {
+    final storeId = context.read<StoreProvider>().currentStore?.id;
+    if (storeId == null) return;
+    setState(() => _stats = StatsService().getStoreStats(storeId));
+  }
+}
+
+class _StatsBody extends StatelessWidget {
+  final StoreStats stats;
+
+  const _StatsBody({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          '今日概览',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 12),
+        Row(
           children: [
-            // Today's summary
-            const Text(
-              '今日概览',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _StatCard(title: '营收', value: '¥2,580', icon: Icons.attach_money, color: AppTheme.successColor)),
-                const SizedBox(width: 12),
-                Expanded(child: _StatCard(title: '客流', value: '45人', icon: Icons.people, color: AppTheme.primaryColor)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _StatCard(title: '订单', value: '28单', icon: Icons.receipt, color: AppTheme.secondaryColor)),
-                const SizedBox(width: 12),
-                Expanded(child: _StatCard(title: '游戏借用', value: '12次', icon: Icons.casino, color: Colors.purple)),
-              ],
-            ),
-            const SizedBox(height: 24),
-            // Revenue chart placeholder
-            const Text(
-              '营收趋势',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Container(
-                height: 200,
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _buildChartBar(60, '一'),
-                        _buildChartBar(80, '二'),
-                        _buildChartBar(45, '三'),
-                        _buildChartBar(90, '四'),
-                        _buildChartBar(70, '五'),
-                        _buildChartBar(95, '六'),
-                        _buildChartBar(100, '日'),
-                      ],
-                    ),
-                    const Spacer(),
-                    const Text(
-                      '本周营收走势',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
+            Expanded(
+              child: _StatCard(
+                title: '营收',
+                value: '¥${stats.revenue.toStringAsFixed(0)}',
+                icon: Icons.payments_outlined,
+                color: AppTheme.successColor,
               ),
             ),
-            const SizedBox(height: 24),
-            // Popular games
-            const Text(
-              '热门游戏',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            _buildPopularGame('卡坦岛', 15, 0.3),
-            _buildPopularGame('狼人杀', 12, 0.25),
-            _buildPopularGame('德国心脏病', 10, 0.2),
-            _buildPopularGame('璀璨宝石', 8, 0.15),
-            _buildPopularGame('UNO', 5, 0.1),
-            const SizedBox(height: 24),
-            // Peak hours
-            const Text(
-              '高峰时段',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildTimeSlot('10:00-14:00', '午高峰'),
-                    Container(width: 1, height: 40, color: Colors.grey[300]),
-                    _buildTimeSlot('17:00-21:00', '晚高峰'),
-                  ],
-                ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _StatCard(
+                title: '客流',
+                value: '${stats.visitors}人',
+                icon: Icons.people_outline,
+                color: AppTheme.primaryColor,
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildChartBar(double height, String label) {
-    return Column(
-      children: [
-        Container(
-          width: 24,
-          height: height,
-          decoration: BoxDecoration(
-            color: AppTheme.primaryColor,
-            borderRadius: BorderRadius.circular(4),
-          ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _StatCard(
+                title: '订单',
+                value: '${stats.orderCount}单',
+                icon: Icons.receipt_long_outlined,
+                color: AppTheme.secondaryColor,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _StatCard(
+                title: '游戏借用',
+                value: '${stats.borrowCount}次',
+                icon: Icons.casino_outlined,
+                color: Colors.teal,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          '近七日营收',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 12),
+        _RevenueChart(data: stats.dailyRevenue),
+        const SizedBox(height: 24),
+        const Text(
+          '热门游戏',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        if (stats.popularGames.every((game) => game.count == 0))
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: Text('暂无借用数据')),
+          )
+        else
+          ...stats.popularGames
+              .where((game) => game.count > 0)
+              .map(
+                (game) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.casino_outlined),
+                  title: Text(game.name),
+                  trailing: Text('${game.count} 次'),
+                ),
+              ),
       ],
     );
   }
+}
 
-  Widget _buildPopularGame(String name, int count, double percentage) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(name, style: const TextStyle(fontWeight: FontWeight.w500)),
-              Text('$count次', style: TextStyle(color: Colors.grey[600])),
-            ],
-          ),
-          const SizedBox(height: 4),
-          LinearProgressIndicator(
-            value: percentage,
-            backgroundColor: Colors.grey[200],
-            valueColor: const AlwaysStoppedAnimation(AppTheme.primaryColor),
-          ),
-        ],
+class _RevenueChart extends StatelessWidget {
+  final List<DailyRevenue> data;
+
+  const _RevenueChart({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final maxAmount = data.fold<double>(
+      1,
+      (max, item) => item.amount > max ? item.amount : max,
+    );
+    const weekday = ['一', '二', '三', '四', '五', '六', '日'];
+    return SizedBox(
+      height: 190,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: data.map((item) {
+          final height = 20 + 110 * (item.amount / maxAmount);
+          return Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  item.amount == 0 ? '' : item.amount.toStringAsFixed(0),
+                  style: const TextStyle(fontSize: 10),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: 24,
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '周${weekday[item.date.weekday - 1]}',
+                  style: const TextStyle(fontSize: 10),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
       ),
-    );
-  }
-
-  Widget _buildTimeSlot(String time, String label) {
-    return Column(
-      children: [
-        Text(time, style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-      ],
     );
   }
 }
@@ -179,21 +220,12 @@ class _StatCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 20, color: color),
-                const SizedBox(width: 8),
-                Text(title, style: TextStyle(color: Colors.grey[600])),
-              ],
-            ),
+            Icon(icon, size: 20, color: color),
             const SizedBox(height: 8),
+            Text(title, style: TextStyle(color: Colors.grey[600])),
             Text(
               value,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
           ],
         ),

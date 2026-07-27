@@ -22,22 +22,23 @@ class CustomersScreen extends StatelessWidget {
             itemCount: sessions.length,
             itemBuilder: (context, index) {
               final session = sessions[index];
-              final elapsed =
-                  DateTime.now().difference(session.startTime);
+              final elapsed = DateTime.now().difference(session.startTime);
               final hours = elapsed.inMinutes / 60;
               double fee;
               if (hours <= 2) {
                 fee = AppConfig.entryFee * session.people;
               } else {
-                fee = AppConfig.entryFee * session.people +
+                fee =
+                    AppConfig.entryFee * session.people +
                     AppConfig.hourlyFee * (hours - 2) * session.people;
               }
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor:
-                        AppTheme.primaryColor.withValues(alpha: 0.1),
+                    backgroundColor: AppTheme.primaryColor.withValues(
+                      alpha: 0.1,
+                    ),
                     child: Text('${session.people}'),
                   ),
                   title: Text('用户 ${session.userId.substring(0, 8)}...'),

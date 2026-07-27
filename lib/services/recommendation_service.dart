@@ -12,7 +12,12 @@ class RecommendationService {
 
   // Game type mapping
   static const Map<String, List<String>> gameTypeTags = {
-    'strategy': ['strategy', 'strategy games', 'territory control', 'area control'],
+    'strategy': [
+      'strategy',
+      'strategy games',
+      'territory control',
+      'area control',
+    ],
     'party': ['party', 'family', 'fun', 'social'],
     'rpg': ['rpg', 'role playing', 'cooperative', 'team game'],
     'detective': ['detective', 'mystery', 'hidden roles', 'traitor'],
@@ -22,6 +27,7 @@ class RecommendationService {
   // Style mapping
   static const Map<String, List<String>> styleTags = {
     'engine': ['engine building', 'card draft', 'deck building'],
+    'card': ['card draft', 'deck building', 'hand management'],
     'auction': ['auction', 'bidding', 'negotiation'],
     'talk': ['party', 'social', 'bluffing', 'hidden roles'],
     'cooperative': ['cooperative', 'team', 'semi-cooperative'],
@@ -72,7 +78,10 @@ class RecommendationService {
     score += w['beginnerFriendly']! * beginnerScore;
 
     // Style match (0-1)
-    final styleScore = _calculateStyleScore(game.mechanics, answers.stylePreference);
+    final styleScore = _calculateStyleScore(
+      game.mechanics,
+      answers.stylePreference,
+    );
     score += w['styleMatch']! * styleScore;
 
     return score;
@@ -82,7 +91,8 @@ class RecommendationService {
     if (target < min) return 0;
     if (target > maxPlayers) {
       // Slight penalty for too many players, but not zero
-      return (0.0).clamp(0, 1 - (target - maxPlayers) * 0.1);
+      final score = 1 - (target - maxPlayers) * 0.1;
+      return score.clamp(0.0, 1.0);
     }
     // Perfect fit
     if (target >= min && target <= maxPlayers) return 1;
@@ -165,7 +175,9 @@ class RecommendationService {
     }).toList();
 
     // Sort by score descending
-    scored.sort((a, b) => (b['score'] as double).compareTo(a['score'] as double));
+    scored.sort(
+      (a, b) => (b['score'] as double).compareTo(a['score'] as double),
+    );
 
     // Return top N
     return scored.take(topN).map((e) => e['game'] as GameDetail).toList();

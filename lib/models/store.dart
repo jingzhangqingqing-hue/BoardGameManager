@@ -53,10 +53,7 @@ class GeoLocation {
   }
 
   Map<String, dynamic> toMap() {
-    return {
-      'latitude': latitude,
-      'longitude': longitude,
-    };
+    return {'latitude': latitude, 'longitude': longitude};
   }
 }
 
@@ -93,6 +90,22 @@ class Seat {
       'status': status,
     };
   }
+
+  Seat copyWith({
+    String? id,
+    String? storeId,
+    String? name,
+    int? capacity,
+    String? status,
+  }) {
+    return Seat(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      name: name ?? this.name,
+      capacity: capacity ?? this.capacity,
+      status: status ?? this.status,
+    );
+  }
 }
 
 class Session {
@@ -127,9 +140,7 @@ class Session {
       startTime: map['startTime'] != null
           ? DateTime.parse(map['startTime'])
           : DateTime.now(),
-      endTime: map['endTime'] != null
-          ? DateTime.parse(map['endTime'])
-          : null,
+      endTime: map['endTime'] != null ? DateTime.parse(map['endTime']) : null,
       people: map['people'] ?? 1,
       fee: (map['fee'] ?? 0).toDouble(),
       status: map['status'] ?? 'active',
@@ -162,6 +173,30 @@ class Session {
       return entryFee * people + hourlyFee * extraHours * people;
     }
   }
+
+  Session copyWith({
+    String? id,
+    String? userId,
+    String? storeId,
+    String? seatId,
+    DateTime? startTime,
+    DateTime? endTime,
+    int? people,
+    double? fee,
+    String? status,
+  }) {
+    return Session(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      storeId: storeId ?? this.storeId,
+      seatId: seatId ?? this.seatId,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      people: people ?? this.people,
+      fee: fee ?? this.fee,
+      status: status ?? this.status,
+    );
+  }
 }
 
 class Booking {
@@ -172,6 +207,7 @@ class Booking {
   final DateTime date;
   final String time;
   final int people;
+  final int durationMinutes;
   final String status;
 
   Booking({
@@ -182,6 +218,7 @@ class Booking {
     required this.date,
     required this.time,
     required this.people,
+    this.durationMinutes = 120,
     this.status = 'pending',
   });
 
@@ -191,11 +228,10 @@ class Booking {
       userId: map['userId'] ?? '',
       storeId: map['storeId'] ?? '',
       seatId: map['seatId'],
-      date: map['date'] != null
-          ? DateTime.parse(map['date'])
-          : DateTime.now(),
+      date: map['date'] != null ? DateTime.parse(map['date']) : DateTime.now(),
       time: map['time'] ?? '',
       people: map['people'] ?? 1,
+      durationMinutes: map['durationMinutes'] ?? 120,
       status: map['status'] ?? 'pending',
     );
   }
@@ -208,7 +244,41 @@ class Booking {
       'date': date.toIso8601String(),
       'time': time,
       'people': people,
+      'durationMinutes': durationMinutes,
       'status': status,
     };
+  }
+
+  DateTime get startAt {
+    final parts = time.split(':');
+    final hour = parts.isNotEmpty ? int.tryParse(parts.first) ?? 0 : 0;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    return DateTime(date.year, date.month, date.day, hour, minute);
+  }
+
+  DateTime get endAt => startAt.add(Duration(minutes: durationMinutes));
+
+  Booking copyWith({
+    String? id,
+    String? userId,
+    String? storeId,
+    String? seatId,
+    DateTime? date,
+    String? time,
+    int? people,
+    int? durationMinutes,
+    String? status,
+  }) {
+    return Booking(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      storeId: storeId ?? this.storeId,
+      seatId: seatId ?? this.seatId,
+      date: date ?? this.date,
+      time: time ?? this.time,
+      people: people ?? this.people,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
+      status: status ?? this.status,
+    );
   }
 }
