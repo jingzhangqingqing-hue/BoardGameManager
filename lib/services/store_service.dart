@@ -1,14 +1,19 @@
+import '../config/app_config.dart';
 import '../data/demo_repository.dart';
+import '../data/firestore_store_repository.dart';
 import '../models/store.dart';
 
-/// Store operations — demo backend only until Firebase is configured.
 class StoreService {
+  final FirestoreStoreRepository _firebase = FirestoreStoreRepository();
+
   Future<List<Store>> getStores() async {
+    if (AppConfig.useFirebase) return _firebase.getStores();
     final repo = DemoRepository.instance..ensureSeeded();
     return List.from(repo.stores);
   }
 
   Future<Store?> getStore(String storeId) async {
+    if (AppConfig.useFirebase) return _firebase.getStore(storeId);
     final repo = DemoRepository.instance..ensureSeeded();
     try {
       return repo.stores.firstWhere((s) => s.id == storeId);
@@ -18,11 +23,13 @@ class StoreService {
   }
 
   Future<List<Seat>> getSeats(String storeId) async {
+    if (AppConfig.useFirebase) return _firebase.getSeats(storeId);
     final repo = DemoRepository.instance..ensureSeeded();
     return repo.seats.where((s) => s.storeId == storeId).toList();
   }
 
   Future<Seat?> getSeat(String seatId) async {
+    if (AppConfig.useFirebase) return _firebase.getSeat(seatId);
     final repo = DemoRepository.instance..ensureSeeded();
     try {
       return repo.seats.firstWhere((s) => s.id == seatId);
@@ -32,20 +39,41 @@ class StoreService {
   }
 
   Future<void> updateSeatStatus(String seatId, String status) async {
+    if (AppConfig.useFirebase) {
+      await _firebase.updateSeatStatus(seatId, status);
+      return;
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final index = repo.seats.indexWhere((s) => s.id == seatId);
     if (index == -1) return;
     repo.seats[index] = repo.seats[index].copyWith(status: status);
   }
 
+  Future<void> setStoreCheckinCode(String storeId, String checkinCode) async {
+    if (!AppConfig.useFirebase) {
+      throw StateError('演示模式签到码固定为 ${AppConfig.demoCheckinCode}');
+    }
+    await _firebase.setStoreCheckinCode(storeId, checkinCode);
+  }
+
   Future<List<Session>> getActiveSessions(String storeId) async {
+    if (AppConfig.useFirebase) return _firebase.getActiveSessions(storeId);
     final repo = DemoRepository.instance..ensureSeeded();
     return repo.sessions
         .where((s) => s.storeId == storeId && s.status == 'active')
         .toList();
   }
 
-  Future<Session> createSession(Session session) async {
+  Future<Session> createSession(
+    Session session, {
+    String checkinCode = AppConfig.demoCheckinCode,
+  }) async {
+    if (AppConfig.useFirebase) {
+      return _firebase.createSession(session, checkinCode: checkinCode);
+    }
+    if (checkinCode != AppConfig.demoCheckinCode) {
+      throw StateError('签到码错误');
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final existingSession = repo.sessions.where(
       (item) =>
@@ -93,22 +121,28 @@ class StoreService {
     return newSession;
   }
 
-  Future<void> endSession(String sessionId, double fee) async {
+  Future<Session> endSession(String sessionId, double fee) async {
+    if (AppConfig.useFirebase) {
+      return _firebase.endSession(sessionId);
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final index = repo.sessions.indexWhere((s) => s.id == sessionId);
-    if (index == -1) return;
+    if (index == -1) throw StateError('消费会话不存在');
     final old = repo.sessions[index];
-    repo.sessions[index] = old.copyWith(
+    final completed = old.copyWith(
       endTime: DateTime.now(),
       fee: fee,
       status: 'completed',
     );
+    repo.sessions[index] = completed;
     if (old.seatId != null) {
       await updateSeatStatus(old.seatId!, 'available');
     }
+    return completed;
   }
 
   Future<List<Booking>> getBookings(String storeId) async {
+    if (AppConfig.useFirebase) return _firebase.getBookings(storeId);
     final repo = DemoRepository.instance..ensureSeeded();
     final bookings = repo.bookings
         .where(
@@ -122,6 +156,7 @@ class StoreService {
   }
 
   Future<List<Booking>> getUserBookings(String userId) async {
+    if (AppConfig.useFirebase) return _firebase.getUserBookings(userId);
     final repo = DemoRepository.instance..ensureSeeded();
     final bookings = repo.bookings.where((b) => b.userId == userId).toList();
     bookings.sort((a, b) => b.startAt.compareTo(a.startAt));
@@ -129,6 +164,7 @@ class StoreService {
   }
 
   Future<Booking> createBooking(Booking booking) async {
+    if (AppConfig.useFirebase) return _firebase.createBooking(booking);
     final repo = DemoRepository.instance..ensureSeeded();
     if (booking.seatId == null) {
       throw StateError('请选择座位');
@@ -163,6 +199,9 @@ class StoreService {
   }
 
   Future<Booking?> getCheckInBooking(String userId, String storeId) async {
+    if (AppConfig.useFirebase) {
+      return _firebase.getCheckInBooking(userId, storeId);
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final now = DateTime.now();
     final candidates = repo.bookings.where((booking) {
@@ -179,6 +218,10 @@ class StoreService {
   }
 
   Future<void> updateBookingStatus(String bookingId, String status) async {
+    if (AppConfig.useFirebase) {
+      await _firebase.updateBookingStatus(bookingId, status);
+      return;
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final index = repo.bookings.indexWhere((b) => b.id == bookingId);
     if (index == -1) return;
@@ -186,6 +229,10 @@ class StoreService {
   }
 
   Future<void> cancelBooking(String bookingId) async {
+    if (AppConfig.useFirebase) {
+      await _firebase.cancelBooking(bookingId);
+      return;
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final index = repo.bookings.indexWhere((b) => b.id == bookingId);
     if (index == -1) return;

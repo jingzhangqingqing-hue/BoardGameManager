@@ -1,4 +1,7 @@
+import '../config/app_config.dart';
 import '../data/demo_repository.dart';
+import '../models/model_parsing.dart';
+import 'firebase_backend.dart';
 
 class StoreStats {
   final double revenue;
@@ -34,6 +37,9 @@ class PopularGameStat {
 
 class StatsService {
   Future<StoreStats> getStoreStats(String storeId) async {
+    if (AppConfig.useFirebase) {
+      return _getFirebaseStats(storeId);
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
@@ -119,6 +125,40 @@ class StatsService {
       borrowCount: todayBorrows.length,
       dailyRevenue: dailyRevenue,
       popularGames: popularGames.take(5).toList(),
+    );
+  }
+
+  Future<StoreStats> _getFirebaseStats(String storeId) async {
+    final data = await FirebaseBackend.call('getStoreStats', {
+      'storeId': storeId,
+    });
+    final revenueItems = (data['dailyRevenue'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) {
+          final map = Map<String, dynamic>.from(item);
+          return DailyRevenue(
+            date: dateTimeOrNow(map['date']),
+            amount: (map['amount'] as num? ?? 0).toDouble(),
+          );
+        })
+        .toList();
+    final popularItems = (data['popularGames'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) {
+          final map = Map<String, dynamic>.from(item);
+          return PopularGameStat(
+            name: map['name'] as String? ?? '',
+            count: (map['count'] as num? ?? 0).toInt(),
+          );
+        })
+        .toList();
+    return StoreStats(
+      revenue: (data['revenue'] as num? ?? 0).toDouble(),
+      visitors: (data['visitors'] as num? ?? 0).toInt(),
+      orderCount: (data['orderCount'] as num? ?? 0).toInt(),
+      borrowCount: (data['borrowCount'] as num? ?? 0).toInt(),
+      dailyRevenue: revenueItems,
+      popularGames: popularItems,
     );
   }
 }

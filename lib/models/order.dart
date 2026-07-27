@@ -1,3 +1,5 @@
+import 'model_parsing.dart';
+
 class Order {
   final String id;
   final String userId;
@@ -32,9 +34,7 @@ class Order {
           [],
       totalPrice: (map['totalPrice'] ?? 0).toDouble(),
       status: map['status'] ?? 'pending',
-      createdAt: map['createdAt'] != null
-          ? DateTime.parse(map['createdAt'])
-          : DateTime.now(),
+      createdAt: dateTimeOrNow(map['createdAt']),
     );
   }
 
@@ -46,7 +46,7 @@ class Order {
       'items': items.map((e) => e.toMap()).toList(),
       'totalPrice': totalPrice,
       'status': status,
-      'createdAt': createdAt.toIso8601String(),
+      'createdAt': createdAt,
     };
   }
 

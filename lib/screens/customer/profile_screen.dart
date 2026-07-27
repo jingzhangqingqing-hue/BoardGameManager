@@ -210,7 +210,7 @@ class ProfileScreen extends StatelessWidget {
         return '待确认';
       case 'confirmed':
         return '已确认';
-      case 'checkedIn':
+      case 'checked_in':
         return '已签到';
       case 'cancelled':
         return '已取消';

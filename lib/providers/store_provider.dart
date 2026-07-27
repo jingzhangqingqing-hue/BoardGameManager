@@ -36,6 +36,7 @@ class StoreProvider extends ChangeNotifier {
 
   Future<void> selectStore(String storeId) async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
 
     try {
@@ -84,13 +85,33 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> setStoreCheckinCode(String checkinCode) async {
+    final storeId = _currentStore?.id;
+    if (storeId == null) {
+      _error = '请先选择门店';
+      notifyListeners();
+      return false;
+    }
+    try {
+      _error = null;
+      await _storeService.setStoreCheckinCode(storeId, checkinCode);
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<Session?> startSession({
     required String userId,
     required String storeId,
     String? seatId,
     required int people,
+    required String checkinCode,
   }) async {
     try {
+      _error = null;
       final session = Session(
         id: '',
         userId: userId,
@@ -99,7 +120,10 @@ class StoreProvider extends ChangeNotifier {
         startTime: DateTime.now(),
         people: people,
       );
-      final newSession = await _storeService.createSession(session);
+      final newSession = await _storeService.createSession(
+        session,
+        checkinCode: checkinCode,
+      );
       _activeSessions.add(newSession);
       if (seatId != null) {
         final index = _seats.indexWhere((seat) => seat.id == seatId);
@@ -116,8 +140,9 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> endSession(String sessionId, double fee) async {
+  Future<Session?> endSession(String sessionId, double fee) async {
     try {
+      _error = null;
       Session? session;
       for (final item in _activeSessions) {
         if (item.id == sessionId) {
@@ -125,20 +150,21 @@ class StoreProvider extends ChangeNotifier {
           break;
         }
       }
-      await _storeService.endSession(sessionId, fee);
+      final completed = await _storeService.endSession(sessionId, fee);
       _activeSessions.removeWhere((s) => s.id == sessionId);
-      if (session?.seatId != null) {
-        final seatIndex = _seats.indexWhere(
-          (seat) => seat.id == session!.seatId,
-        );
+      final seatId = completed.seatId ?? session?.seatId;
+      if (seatId != null) {
+        final seatIndex = _seats.indexWhere((seat) => seat.id == seatId);
         if (seatIndex != -1) {
           _seats[seatIndex] = _seats[seatIndex].copyWith(status: 'available');
         }
       }
       notifyListeners();
+      return completed;
     } catch (e) {
       _error = e.toString();
       notifyListeners();
+      return null;
     }
   }
 
@@ -148,6 +174,7 @@ class StoreProvider extends ChangeNotifier {
 
   Future<Booking?> createBooking(Booking booking) async {
     try {
+      _error = null;
       return await _storeService.createBooking(booking);
     } catch (e) {
       _error = e.toString();

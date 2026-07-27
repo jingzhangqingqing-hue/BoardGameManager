@@ -1,3 +1,5 @@
+import 'model_parsing.dart';
+
 class Store {
   final String id;
   final String name;
@@ -5,6 +7,7 @@ class Store {
   final String? phone;
   final String? hours;
   final GeoLocation? location;
+  final StorePricing pricing;
 
   Store({
     required this.id,
@@ -13,6 +16,7 @@ class Store {
     this.phone,
     this.hours,
     this.location,
+    this.pricing = const StorePricing(),
   });
 
   factory Store.fromMap(Map<String, dynamic> map, String id) {
@@ -25,6 +29,11 @@ class Store {
       location: map['location'] != null
           ? GeoLocation.fromMap(map['location'])
           : null,
+      pricing: map['pricing'] is Map
+          ? StorePricing.fromMap(
+              Map<String, dynamic>.from(map['pricing'] as Map),
+            )
+          : const StorePricing(),
     );
   }
 
@@ -35,6 +44,35 @@ class Store {
       'phone': phone,
       'hours': hours,
       'location': location?.toMap(),
+      'pricing': pricing.toMap(),
+    };
+  }
+}
+
+class StorePricing {
+  final double entryFee;
+  final double hourlyFee;
+  final int includedMinutes;
+
+  const StorePricing({
+    this.entryFee = 30,
+    this.hourlyFee = 20,
+    this.includedMinutes = 120,
+  });
+
+  factory StorePricing.fromMap(Map<String, dynamic> map) {
+    return StorePricing(
+      entryFee: (map['entryFee'] as num? ?? 30).toDouble(),
+      hourlyFee: (map['hourlyFee'] as num? ?? 20).toDouble(),
+      includedMinutes: (map['includedMinutes'] as num? ?? 120).toInt(),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'entryFee': entryFee,
+      'hourlyFee': hourlyFee,
+      'includedMinutes': includedMinutes,
     };
   }
 }
@@ -137,10 +175,8 @@ class Session {
       userId: map['userId'] ?? '',
       storeId: map['storeId'] ?? '',
       seatId: map['seatId'],
-      startTime: map['startTime'] != null
-          ? DateTime.parse(map['startTime'])
-          : DateTime.now(),
-      endTime: map['endTime'] != null ? DateTime.parse(map['endTime']) : null,
+      startTime: dateTimeOrNow(map['startTime']),
+      endTime: optionalDateTime(map['endTime']),
       people: map['people'] ?? 1,
       fee: (map['fee'] ?? 0).toDouble(),
       status: map['status'] ?? 'active',
@@ -152,26 +188,30 @@ class Session {
       'userId': userId,
       'storeId': storeId,
       'seatId': seatId,
-      'startTime': startTime.toIso8601String(),
-      'endTime': endTime?.toIso8601String(),
+      'startTime': startTime,
+      'endTime': endTime,
       'people': people,
       'fee': fee,
       'status': status,
     };
   }
 
-  double calculateFee(double entryFee, double hourlyFee) {
+  double calculateFee(
+    double entryFee,
+    double hourlyFee, {
+    int includedMinutes = 120,
+  }) {
     final duration = endTime != null
         ? endTime!.difference(startTime)
         : DateTime.now().difference(startTime);
-    final hours = duration.inMinutes / 60;
+    final overtimeMinutes =
+        duration.inMilliseconds / Duration.millisecondsPerMinute -
+        includedMinutes;
 
-    if (hours <= 2) {
+    if (overtimeMinutes <= 0) {
       return entryFee * people;
-    } else {
-      final extraHours = hours - 2;
-      return entryFee * people + hourlyFee * extraHours * people;
     }
+    return entryFee * people + hourlyFee * (overtimeMinutes / 60) * people;
   }
 
   Session copyWith({
@@ -228,7 +268,7 @@ class Booking {
       userId: map['userId'] ?? '',
       storeId: map['storeId'] ?? '',
       seatId: map['seatId'],
-      date: map['date'] != null ? DateTime.parse(map['date']) : DateTime.now(),
+      date: dateTimeOrNow(map['date']),
       time: map['time'] ?? '',
       people: map['people'] ?? 1,
       durationMinutes: map['durationMinutes'] ?? 120,
@@ -241,7 +281,7 @@ class Booking {
       'userId': userId,
       'storeId': storeId,
       'seatId': seatId,
-      'date': date.toIso8601String(),
+      'date': date,
       'time': time,
       'people': people,
       'durationMinutes': durationMinutes,

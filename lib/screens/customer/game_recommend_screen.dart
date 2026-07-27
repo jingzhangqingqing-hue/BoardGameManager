@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../models/game.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/game_provider.dart';
 import '../../providers/store_provider.dart';
 import '../../services/recommendation_service.dart';
@@ -210,49 +211,83 @@ class _GameRecommendScreenState extends State<GameRecommendScreen> {
     setState(() => _isRecommending = true);
     final storeProvider = context.read<StoreProvider>();
     final gameProvider = context.read<GameProvider>();
-    if (storeProvider.stores.isEmpty) {
-      await storeProvider.loadStores();
-    }
-    if (storeProvider.currentStore == null && storeProvider.stores.isNotEmpty) {
-      await storeProvider.selectStore(storeProvider.stores.first.id);
-    }
-    final store = storeProvider.currentStore;
-    if (store == null) {
-      if (!mounted) return;
-      setState(() => _isRecommending = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('请先选择门店')));
-      return;
-    }
+    final userId = context.read<AuthProvider>().user?.id;
 
-    await gameProvider.loadGames(store.id);
-    final answers = RecommendationAnswer(
-      id: '',
-      storeId: store.id,
-      playerCount: _playerCount,
-      gameType: _gameType,
-      duration: _duration,
-      beginnerLevel: _beginnerLevel,
-      stylePreference: _stylePreference,
-    );
-    final candidates = gameProvider.games
-        .where((game) => game.availableCount > 0)
-        .map((game) => game.toDetail())
-        .toList();
-    if (!mounted) return;
-    setState(() {
-      _recommendations = _recommendationService.recommendGames(
+    try {
+      if (storeProvider.stores.isEmpty) {
+        await storeProvider.loadStores();
+      }
+      if (storeProvider.currentStore == null &&
+          storeProvider.stores.isNotEmpty) {
+        await storeProvider.selectStore(storeProvider.stores.first.id);
+      }
+      final store = storeProvider.currentStore;
+      if (store == null) {
+        throw StateError(storeProvider.error ?? '请先选择门店');
+      }
+
+      await gameProvider.loadGames(store.id);
+      if (gameProvider.error != null) {
+        throw StateError(gameProvider.error ?? '游戏加载失败');
+      }
+      final answers = RecommendationAnswer(
+        id: '',
+        userId: userId,
+        storeId: store.id,
+        playerCount: _playerCount,
+        gameType: _gameType,
+        duration: _duration,
+        beginnerLevel: _beginnerLevel,
+        stylePreference: _stylePreference,
+      );
+      final candidates = gameProvider.games
+          .where((game) => game.availableCount > 0)
+          .map((game) => game.toDetail())
+          .toList();
+      final recommendations = _recommendationService.recommendGames(
         candidates,
         answers,
         topN: 5,
       );
-      _isRecommending = false;
-    });
-    if (_recommendations.isEmpty) {
+
+      try {
+        await _recommendationService.saveAnswer(
+          RecommendationAnswer(
+            id: '',
+            userId: userId,
+            storeId: answers.storeId,
+            playerCount: answers.playerCount,
+            gameType: answers.gameType,
+            duration: answers.duration,
+            beginnerLevel: answers.beginnerLevel,
+            stylePreference: answers.stylePreference,
+            recommendedGameIds: recommendations.map((game) => game.id).toList(),
+          ),
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('推荐已生成，但推荐记录保存失败')));
+        }
+      }
+
+      if (!mounted) return;
+      setState(() => _recommendations = recommendations);
+      if (recommendations.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('当前门店暂无可推荐库存')));
+      }
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('当前门店暂无可推荐库存')));
+      ).showSnackBar(const SnackBar(content: Text('推荐加载失败，请稍后重试')));
+    } finally {
+      if (mounted) {
+        setState(() => _isRecommending = false);
+      }
     }
   }
 

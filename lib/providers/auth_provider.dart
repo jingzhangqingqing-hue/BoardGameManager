@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../config/app_config.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
 
@@ -9,10 +10,27 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
+  AuthProvider() {
+    if (AppConfig.useFirebase) {
+      _isLoading = true;
+      _restoreCurrentUser();
+    }
+  }
+
   User? get user => _user;
   bool get isLoading => _isLoading;
   String? get error => _error;
   bool get isLoggedIn => _user != null;
+
+  Future<void> _restoreCurrentUser() async {
+    try {
+      _user = await _authService.getCurrentUser();
+    } catch (e) {
+      _error = e.toString();
+    }
+    _isLoading = false;
+    notifyListeners();
+  }
 
   Future<void> signInAsGuest({String role = 'customer'}) async {
     _isLoading = true;
@@ -36,6 +54,42 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       _user = await _authService.signInWithPhone(phone);
+      _isLoading = false;
+      notifyListeners();
+      return _user != null;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> requestPhoneCode(String phone) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      await _authService.requestPhoneCode(phone);
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> verifyPhoneCode(String code) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      _user = await _authService.verifyPhoneCode(code);
       _isLoading = false;
       notifyListeners();
       return _user != null;
@@ -71,26 +125,29 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateProfile(Map<String, dynamic> data) async {
-    if (_user == null) return;
+  Future<bool> updateProfile(Map<String, dynamic> data) async {
+    if (_user == null) return false;
 
     try {
+      _error = null;
       await _authService.updateUser(_user!.id, data);
       _user = await _authService.getCurrentUser();
       notifyListeners();
+      return true;
     } catch (e) {
       _error = e.toString();
       notifyListeners();
+      return false;
     }
   }
 
-  Future<void> linkBggAccount(
+  Future<bool> linkBggAccount(
     String username,
     String? oauthToken, {
     bool syncEnabled = true,
     List<String> syncedGameIds = const [],
   }) async {
-    if (_user == null) return;
+    if (_user == null) return false;
 
     final linkedAccounts = _user!.linkedAccounts ?? LinkedAccounts();
     final newLinkedAccounts = LinkedAccounts(
@@ -104,15 +161,15 @@ class AuthProvider extends ChangeNotifier {
       jishi: linkedAccounts.jishi,
     );
 
-    await updateProfile({'linkedAccounts': newLinkedAccounts.toMap()});
+    return updateProfile({'linkedAccounts': newLinkedAccounts.toMap()});
   }
 
-  Future<void> linkJishiAccount(
+  Future<bool> linkJishiAccount(
     String userId,
     String? oauthToken, {
     bool syncEnabled = true,
   }) async {
-    if (_user == null) return;
+    if (_user == null) return false;
 
     final linkedAccounts = _user!.linkedAccounts ?? LinkedAccounts();
     final newLinkedAccounts = LinkedAccounts(
@@ -125,6 +182,6 @@ class AuthProvider extends ChangeNotifier {
       ),
     );
 
-    await updateProfile({'linkedAccounts': newLinkedAccounts.toMap()});
+    return updateProfile({'linkedAccounts': newLinkedAccounts.toMap()});
   }
 }

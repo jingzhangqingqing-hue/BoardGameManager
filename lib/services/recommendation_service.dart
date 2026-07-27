@@ -1,4 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../config/app_config.dart';
 import '../models/game.dart';
+import 'firebase_backend.dart';
 
 class RecommendationService {
   // Default weights for matching algorithm
@@ -181,5 +185,18 @@ class RecommendationService {
 
     // Return top N
     return scored.take(topN).map((e) => e['game'] as GameDetail).toList();
+  }
+
+  Future<void> saveAnswer(RecommendationAnswer answer) async {
+    if (!AppConfig.useFirebase) return;
+    final userId = FirebaseBackend.currentUid;
+    final reference = FirebaseBackend.firestore
+        .collection('recommendation_answers')
+        .doc();
+    await reference.set({
+      ...answer.toMap(),
+      'userId': userId,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 }

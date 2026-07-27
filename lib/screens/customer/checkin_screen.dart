@@ -178,20 +178,25 @@ class _CheckinScreenState extends State<CheckinScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 28),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _quickDemoCheckin,
-                      icon: const Icon(Icons.flash_on),
-                      label: const Text('演示快速签到'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                  if (AppConfig.useDemoMode) ...[
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _quickDemoCheckin,
+                        icon: const Icon(Icons.flash_on),
+                        label: const Text('演示快速签到'),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 16),
-                  const Text('或输入签到码', style: TextStyle(color: Colors.grey)),
+                  Text(
+                    AppConfig.useDemoMode ? '或输入签到码' : '输入门店签到码',
+                    style: const TextStyle(color: Colors.grey),
+                  ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _codeController,
@@ -254,6 +259,7 @@ class _CheckinScreenState extends State<CheckinScreen> {
       storeId: widget.store.id,
       seatId: _selectedSeatId,
       people: _people,
+      checkinCode: code,
     );
 
     if (mounted) setState(() => _isLoading = false);
@@ -267,8 +273,8 @@ class _CheckinScreenState extends State<CheckinScreen> {
       return;
     }
 
-    if (_booking != null) {
-      await storeProvider.updateBookingStatus(_booking!.id, 'checkedIn');
+    if (_booking != null && AppConfig.useDemoMode) {
+      await storeProvider.updateBookingStatus(_booking!.id, 'checked_in');
     }
     if (!mounted) return;
     Navigator.pushReplacement(

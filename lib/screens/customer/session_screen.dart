@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_config.dart';
 import '../../config/theme.dart';
 import '../../models/game.dart';
 import '../../models/store.dart';
@@ -50,15 +49,12 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   void _calculateFee() {
-    final hours = _elapsed.inMinutes / 60;
-    if (hours <= 2) {
-      _currentFee = AppConfig.entryFee * widget.session.people;
-    } else {
-      final extraHours = hours - 2;
-      _currentFee =
-          AppConfig.entryFee * widget.session.people +
-          AppConfig.hourlyFee * extraHours * widget.session.people;
-    }
+    final pricing = widget.store.pricing;
+    _currentFee = widget.session.calculateFee(
+      pricing.entryFee,
+      pricing.hourlyFee,
+      includedMinutes: pricing.includedMinutes,
+    );
   }
 
   String _formatDuration(Duration d) {
@@ -273,12 +269,21 @@ class _SessionScreenState extends State<SessionScreen> {
                 context,
                 listen: false,
               );
-              await storeProvider.endSession(widget.session.id, _currentFee);
+              final completed = await storeProvider.endSession(
+                widget.session.id,
+                _currentFee,
+              );
               if (!context.mounted) return;
+              if (completed == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(storeProvider.error ?? '结算失败')),
+                );
+                return;
+              }
               Navigator.popUntil(context, (route) => route.isFirst);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('已结束计费，共 ¥${_currentFee.toStringAsFixed(1)}'),
+                  content: Text('已结束计费，共 ¥${completed.fee.toStringAsFixed(1)}'),
                 ),
               );
             },

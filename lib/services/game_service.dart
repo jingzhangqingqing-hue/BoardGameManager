@@ -1,9 +1,14 @@
+import '../config/app_config.dart';
 import '../data/demo_repository.dart';
+import '../data/firestore_game_repository.dart';
 import '../models/game.dart';
+import 'firebase_backend.dart';
 
-/// Game operations — demo backend only until Firebase is configured.
 class GameService {
+  final FirestoreGameRepository _firebase = FirestoreGameRepository();
+
   Future<List<Game>> getGames(String storeId) async {
+    if (AppConfig.useFirebase) return _firebase.getGames(storeId);
     final repo = DemoRepository.instance..ensureSeeded();
     return repo.games
         .where((g) => g.storeId == storeId && g.status == 'available')
@@ -11,6 +16,7 @@ class GameService {
   }
 
   Future<Game?> getGame(String gameId) async {
+    if (AppConfig.useFirebase) return _firebase.getGame(gameId);
     final repo = DemoRepository.instance..ensureSeeded();
     try {
       return repo.games.firstWhere((g) => g.id == gameId);
@@ -20,7 +26,6 @@ class GameService {
   }
 
   Future<Game> addGame(Game game) async {
-    final repo = DemoRepository.instance..ensureSeeded();
     if (game.name.trim().isEmpty) {
       throw StateError('请输入游戏名称');
     }
@@ -29,6 +34,8 @@ class GameService {
         game.availableCount > game.totalCount) {
       throw StateError('库存数量不正确');
     }
+    if (AppConfig.useFirebase) return _firebase.addGame(game);
+    final repo = DemoRepository.instance..ensureSeeded();
     final id = repo.nextId('game');
     final newGame = game.copyWith(id: id);
     repo.games.add(newGame);
@@ -36,6 +43,25 @@ class GameService {
   }
 
   Future<void> updateGame(String gameId, Map<String, dynamic> data) async {
+    if (AppConfig.useFirebase) {
+      final old = await _firebase.getGame(gameId);
+      if (old == null) throw StateError('游戏不存在');
+      final totalCount = data['totalCount'] as int? ?? old.totalCount;
+      final availableCount =
+          data['availableCount'] as int? ?? old.availableCount;
+      if (totalCount < 0 || availableCount < 0 || availableCount > totalCount) {
+        throw StateError('库存数量不正确');
+      }
+      final normalized = Map<String, dynamic>.from(data);
+      final scoringTypes = normalized['scoringTypes'];
+      if (scoringTypes is List<ScoringType>) {
+        normalized['scoringTypes'] = scoringTypes
+            .map((item) => item.toMap())
+            .toList();
+      }
+      await _firebase.updateGame(gameId, normalized);
+      return;
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final index = repo.games.indexWhere((g) => g.id == gameId);
     if (index == -1) {
@@ -76,6 +102,12 @@ class GameService {
     required String userId,
     required String sessionId,
   }) async {
+    if (AppConfig.useFirebase) {
+      if (FirebaseBackend.currentUid != userId) {
+        throw StateError('不能替其他用户借用游戏');
+      }
+      return _firebase.borrowGame(gameId: gameId, sessionId: sessionId);
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final gameIndex = repo.games.indexWhere((game) => game.id == gameId);
     if (gameIndex == -1) {
@@ -126,6 +158,9 @@ class GameService {
     required String userId,
     String? sessionId,
   }) async {
+    if (AppConfig.useFirebase) {
+      return _firebase.getActiveBorrows(userId: userId, sessionId: sessionId);
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final borrows =
         repo.gameBorrows
@@ -141,6 +176,10 @@ class GameService {
   }
 
   Future<void> returnBorrow(String borrowId) async {
+    if (AppConfig.useFirebase) {
+      await _firebase.returnBorrow(borrowId);
+      return;
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final borrowIndex = repo.gameBorrows.indexWhere(
       (borrow) => borrow.id == borrowId,
@@ -169,6 +208,10 @@ class GameService {
   }
 
   Future<void> reportDamage(String gameId, {int count = 1}) async {
+    if (AppConfig.useFirebase) {
+      await _firebase.reportDamage(gameId, count: count);
+      return;
+    }
     final game = await getGame(gameId);
     if (game == null) {
       throw StateError('游戏不存在');

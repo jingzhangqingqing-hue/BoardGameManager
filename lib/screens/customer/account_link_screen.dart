@@ -74,29 +74,48 @@ class _AccountLinkScreenState extends State<AccountLinkScreen> {
     final username = _bggController.text.trim();
     if (username.isEmpty) return;
     setState(() => _savingBgg = true);
-    final collection = await BggService().getUserCollection(username);
-    await auth.linkBggAccount(
-      username,
-      null,
-      syncedGameIds: collection.map((game) => game.id).toList(),
-    );
-    if (!mounted) return;
-    setState(() => _savingBgg = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('BGG 账号已绑定，同步 ${collection.length} 款收藏')),
-    );
+    try {
+      final collection = await BggService().getUserCollection(username);
+      final saved = await auth.linkBggAccount(
+        username,
+        null,
+        syncedGameIds: collection.map((game) => game.id).toList(),
+      );
+      if (!saved) throw StateError(auth.error ?? '账号绑定失败');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('BGG 账号已绑定，同步 ${collection.length} 款收藏')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error'.replaceFirst('Bad state: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _savingBgg = false);
+    }
   }
 
   Future<void> _saveJishi() async {
     final userId = _jishiController.text.trim();
     if (userId.isEmpty) return;
     setState(() => _savingJishi = true);
-    await context.read<AuthProvider>().linkJishiAccount(userId, null);
-    if (!mounted) return;
-    setState(() => _savingJishi = false);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('集石账号已绑定')));
+    try {
+      final auth = context.read<AuthProvider>();
+      final saved = await auth.linkJishiAccount(userId, null);
+      if (!saved) throw StateError(auth.error ?? '账号绑定失败');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('集石账号已绑定')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error'.replaceFirst('Bad state: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _savingJishi = false);
+    }
   }
 
   @override

@@ -6,6 +6,7 @@ import 'providers/auth_provider.dart';
 import 'providers/game_provider.dart';
 import 'providers/store_provider.dart';
 import 'screens/admin/admin_home_screen.dart';
+import 'screens/customer/home_screen.dart';
 import 'screens/customer/login_screen.dart';
 
 class App extends StatelessWidget {
@@ -40,6 +41,13 @@ class AuthWrapper extends StatelessWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final user = authProvider.user;
+    if (user != null) {
+      return user.role == 'admin' || user.role == 'staff'
+          ? const AdminHomeScreen()
+          : const CustomerHomeScreen();
+    }
+
     return const RoleSelectionScreen();
   }
 }
@@ -55,6 +63,16 @@ class RoleSelectionScreen extends StatelessWidget {
   }
 
   Future<void> _enterAsAdmin(BuildContext context) async {
+    if (AppConfig.useFirebase) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CustomerLoginScreen(requiredRole: 'admin'),
+        ),
+      );
+      return;
+    }
+
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final storeProvider = Provider.of<StoreProvider>(context, listen: false);
     await auth.signInAsGuest(role: 'admin');
@@ -100,7 +118,9 @@ class RoleSelectionScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '演示模式 · 签到码 ${AppConfig.demoCheckinCode}',
+                AppConfig.useDemoMode
+                    ? '演示模式 · 签到码 ${AppConfig.demoCheckinCode}'
+                    : '云端模式 · 数据实时同步',
                 style: TextStyle(color: Colors.grey[600], fontSize: 13),
               ),
               const SizedBox(height: 48),

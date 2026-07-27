@@ -1,9 +1,14 @@
+import '../config/app_config.dart';
 import '../data/demo_repository.dart';
+import '../data/firestore_order_repository.dart';
 import '../models/order.dart' as models;
+import 'firebase_backend.dart';
 
-/// Order operations — demo backend only until Firebase is configured.
 class OrderService {
+  final FirestoreOrderRepository _firebase = FirestoreOrderRepository();
+
   Future<List<models.Order>> getOrders(String userId) async {
+    if (AppConfig.useFirebase) return _firebase.getOrders(userId);
     final repo = DemoRepository.instance..ensureSeeded();
     final orders = repo.orders.where((o) => o.userId == userId).toList();
     orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -14,6 +19,9 @@ class OrderService {
     String storeId, {
     String? status,
   }) async {
+    if (AppConfig.useFirebase) {
+      return _firebase.getStoreOrders(storeId, status: status);
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     var list = repo.orders.where((o) => o.storeId == storeId).toList();
     if (status != null) {
@@ -24,10 +32,16 @@ class OrderService {
   }
 
   Future<models.Order> createOrder(models.Order order) async {
-    final repo = DemoRepository.instance..ensureSeeded();
     if (order.items.isEmpty) {
       throw StateError('请先选择商品');
     }
+    if (AppConfig.useFirebase) {
+      if (FirebaseBackend.currentUid != order.userId) {
+        throw StateError('不能替其他用户创建订单');
+      }
+      return _firebase.createOrder(order);
+    }
+    final repo = DemoRepository.instance..ensureSeeded();
     final hasActiveSession =
         order.sessionId != null &&
         repo.sessions.any(
@@ -83,6 +97,10 @@ class OrderService {
   }
 
   Future<void> updateOrderStatus(String orderId, String status) async {
+    if (AppConfig.useFirebase) {
+      await _firebase.updateOrderStatus(orderId, status);
+      return;
+    }
     final repo = DemoRepository.instance..ensureSeeded();
     final index = repo.orders.indexWhere((o) => o.id == orderId);
     if (index == -1) return;
@@ -90,6 +108,7 @@ class OrderService {
   }
 
   Future<List<models.Product>> getProducts(String storeId) async {
+    if (AppConfig.useFirebase) return _firebase.getProducts(storeId);
     final repo = DemoRepository.instance..ensureSeeded();
     return repo.products
         .where((p) => p.storeId == storeId && p.status == 'available')

@@ -1,3 +1,5 @@
+import 'model_parsing.dart';
+
 class Game {
   final String id;
   final String storeId;
@@ -204,9 +206,7 @@ class GameDetail {
               ?.map((e) => ScoringType.fromMap(e))
               .toList() ??
           [],
-      lastSyncedAt: map['lastSyncedAt'] != null
-          ? DateTime.parse(map['lastSyncedAt'])
-          : null,
+      lastSyncedAt: optionalDateTime(map['lastSyncedAt']),
     );
   }
 
@@ -225,7 +225,7 @@ class GameDetail {
       'categories': categories,
       'mechanics': mechanics,
       'scoringTypes': scoringTypes.map((e) => e.toMap()).toList(),
-      'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+      'lastSyncedAt': lastSyncedAt,
     };
   }
 
@@ -341,7 +341,7 @@ class GameRecord {
       sessionId: map['sessionId'] ?? '',
       gameId: map['gameId'] ?? '',
       gameName: map['gameName'],
-      date: map['date'] != null ? DateTime.parse(map['date']) : DateTime.now(),
+      date: dateTimeOrNow(map['date']),
       duration: map['duration'],
       scoringType: map['scoringType'] ?? 'score',
       scores:
@@ -358,7 +358,7 @@ class GameRecord {
       'sessionId': sessionId,
       'gameId': gameId,
       'gameName': gameName,
-      'date': date.toIso8601String(),
+      'date': date,
       'duration': duration,
       'scoringType': scoringType,
       'scores': scores.map((e) => e.toMap()).toList(),
@@ -433,12 +433,8 @@ class GameBorrow {
       gameId: map['gameId'] ?? '',
       gameName: map['gameName'],
       sessionId: map['sessionId'],
-      borrowTime: map['borrowTime'] != null
-          ? DateTime.parse(map['borrowTime'])
-          : DateTime.now(),
-      returnTime: map['returnTime'] != null
-          ? DateTime.parse(map['returnTime'])
-          : null,
+      borrowTime: dateTimeOrNow(map['borrowTime']),
+      returnTime: optionalDateTime(map['returnTime']),
       status: map['status'] ?? 'borrowed',
     );
   }
@@ -450,8 +446,8 @@ class GameBorrow {
       'gameId': gameId,
       'gameName': gameName,
       'sessionId': sessionId,
-      'borrowTime': borrowTime.toIso8601String(),
-      'returnTime': returnTime?.toIso8601String(),
+      'borrowTime': borrowTime,
+      'returnTime': returnTime,
       'status': status,
     };
   }
@@ -507,9 +503,7 @@ class RecommendationAnswer {
       beginnerLevel: map['beginnerLevel'] ?? 'mixed',
       stylePreference: map['stylePreference'] ?? 'strategy',
       recommendedGameIds: List<String>.from(map['recommendedGameIds'] ?? []),
-      createdAt: map['createdAt'] != null
-          ? DateTime.parse(map['createdAt'])
-          : DateTime.now(),
+      createdAt: dateTimeOrNow(map['createdAt']),
     );
   }
 
@@ -523,7 +517,7 @@ class RecommendationAnswer {
       'beginnerLevel': beginnerLevel,
       'stylePreference': stylePreference,
       'recommendedGameIds': recommendedGameIds,
-      'createdAt': createdAt.toIso8601String(),
+      'createdAt': createdAt,
     };
   }
 }

@@ -1,3 +1,5 @@
+import 'model_parsing.dart';
+
 class User {
   final String id;
   final String? phone;
@@ -5,6 +7,7 @@ class User {
   final String? name;
   final String memberLevel;
   final String role;
+  final List<String> storeIds;
   final LinkedAccounts? linkedAccounts;
 
   User({
@@ -14,6 +17,7 @@ class User {
     this.name,
     this.memberLevel = 'normal',
     this.role = 'customer',
+    this.storeIds = const [],
     this.linkedAccounts,
   });
 
@@ -25,6 +29,7 @@ class User {
       name: map['name'],
       memberLevel: map['memberLevel'] ?? 'normal',
       role: map['role'] ?? 'customer',
+      storeIds: List<String>.from(map['storeIds'] ?? const []),
       linkedAccounts: map['linkedAccounts'] != null
           ? LinkedAccounts.fromMap(map['linkedAccounts'])
           : null,
@@ -81,9 +86,7 @@ class BggAccount {
       username: map['username'],
       oauthToken: map['oauthToken'],
       syncEnabled: map['syncEnabled'] ?? true,
-      lastSyncedAt: map['lastSyncedAt'] != null
-          ? DateTime.parse(map['lastSyncedAt'])
-          : null,
+      lastSyncedAt: optionalDateTime(map['lastSyncedAt']),
       syncedGameIds: List<String>.from(map['syncedGameIds'] ?? []),
     );
   }
@@ -93,7 +96,7 @@ class BggAccount {
       'username': username,
       'oauthToken': oauthToken,
       'syncEnabled': syncEnabled,
-      'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+      'lastSyncedAt': lastSyncedAt,
       'syncedGameIds': syncedGameIds,
     };
   }
@@ -117,9 +120,7 @@ class JishiAccount {
       userId: map['userId'],
       oauthToken: map['oauthToken'],
       syncEnabled: map['syncEnabled'] ?? true,
-      lastSyncedAt: map['lastSyncedAt'] != null
-          ? DateTime.parse(map['lastSyncedAt'])
-          : null,
+      lastSyncedAt: optionalDateTime(map['lastSyncedAt']),
     );
   }
 
@@ -128,7 +129,7 @@ class JishiAccount {
       'userId': userId,
       'oauthToken': oauthToken,
       'syncEnabled': syncEnabled,
-      'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+      'lastSyncedAt': lastSyncedAt,
     };
   }
 }

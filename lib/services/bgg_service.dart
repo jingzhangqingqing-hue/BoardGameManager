@@ -1,7 +1,11 @@
 import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
+
+import '../config/app_config.dart';
 import '../models/game.dart';
+import 'firebase_backend.dart';
 
 class BggService {
   static const String baseUrl = 'https://boardgamegeek.com/xmlapi2';
@@ -17,9 +21,7 @@ class BggService {
     }
 
     try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/thing?id=$bggId&stats=1'),
-      );
+      final response = await _request('thing', {'id': bggId, 'stats': '1'});
       if (response.statusCode != 200) return null;
       final document = XmlDocument.parse(response.body);
       final items = document.findAllElements('item');
@@ -34,10 +36,10 @@ class BggService {
 
   Future<List<GameDetail>> searchGames(String query, {int limit = 10}) async {
     try {
-      final uri = Uri.parse(
-        '$baseUrl/search',
-      ).replace(queryParameters: {'query': query, 'type': 'boardgame'});
-      final response = await http.get(uri);
+      final response = await _request('search', {
+        'query': query,
+        'type': 'boardgame',
+      });
       if (response.statusCode != 200) return [];
       final document = XmlDocument.parse(response.body);
       return document.findAllElements('item').take(limit).map((item) {
@@ -57,18 +59,16 @@ class BggService {
     String username, {
     int maxRetries = 3,
   }) async {
-    final uri = Uri.parse('$baseUrl/collection').replace(
-      queryParameters: {
-        'username': username,
-        'subtype': 'boardgame',
-        'excludesubtype': 'boardgameexpansion',
-        'own': '1',
-      },
-    );
+    final parameters = {
+      'username': username,
+      'subtype': 'boardgame',
+      'excludesubtype': 'boardgameexpansion',
+      'own': '1',
+    };
 
     for (var attempt = 0; attempt < maxRetries; attempt++) {
       try {
-        final response = await http.get(uri);
+        final response = await _request('collection', parameters);
         if (response.statusCode == 202) {
           await Future<void>.delayed(const Duration(seconds: 5));
           continue;
@@ -85,6 +85,27 @@ class BggService {
       }
     }
     return [];
+  }
+
+  Future<_BggResponse> _request(
+    String endpoint,
+    Map<String, String> parameters,
+  ) async {
+    if (AppConfig.useFirebase) {
+      final result = await FirebaseBackend.call('fetchBggXml', {
+        'endpoint': endpoint,
+        'parameters': parameters,
+      });
+      return _BggResponse(
+        statusCode: (result['status'] as num? ?? 500).toInt(),
+        body: result['body'] as String? ?? '',
+      );
+    }
+    final uri = Uri.parse(
+      '$baseUrl/$endpoint',
+    ).replace(queryParameters: parameters);
+    final response = await http.get(uri);
+    return _BggResponse(statusCode: response.statusCode, body: response.body);
   }
 
   GameDetail _parseThing(XmlElement item, String bggId) {
@@ -183,4 +204,11 @@ class _CachedGame {
   final DateTime timestamp;
 
   const _CachedGame(this.game, this.timestamp);
+}
+
+class _BggResponse {
+  final int statusCode;
+  final String body;
+
+  const _BggResponse({required this.statusCode, required this.body});
 }

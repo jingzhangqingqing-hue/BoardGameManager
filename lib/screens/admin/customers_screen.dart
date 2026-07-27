@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_config.dart';
 import '../../config/theme.dart';
+import '../../models/store.dart';
 import '../../providers/store_provider.dart';
 
 class CustomersScreen extends StatelessWidget {
@@ -23,15 +23,13 @@ class CustomersScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final session = sessions[index];
               final elapsed = DateTime.now().difference(session.startTime);
-              final hours = elapsed.inMinutes / 60;
-              double fee;
-              if (hours <= 2) {
-                fee = AppConfig.entryFee * session.people;
-              } else {
-                fee =
-                    AppConfig.entryFee * session.people +
-                    AppConfig.hourlyFee * (hours - 2) * session.people;
-              }
+              final pricing =
+                  storeProvider.currentStore?.pricing ?? const StorePricing();
+              final fee = session.calculateFee(
+                pricing.entryFee,
+                pricing.hourlyFee,
+                includedMinutes: pricing.includedMinutes,
+              );
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ListTile(
@@ -48,10 +46,20 @@ class CustomersScreen extends StatelessWidget {
                   ),
                   trailing: TextButton(
                     onPressed: () async {
-                      await storeProvider.endSession(session.id, fee);
+                      final completed = await storeProvider.endSession(
+                        session.id,
+                        fee,
+                      );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('已结束该顾客会话')),
+                          SnackBar(
+                            content: Text(
+                              completed == null
+                                  ? (storeProvider.error ?? '结算失败')
+                                  : '已结束该顾客会话，实收 '
+                                        '¥${completed.fee.toStringAsFixed(1)}',
+                            ),
+                          ),
                         );
                       }
                     },

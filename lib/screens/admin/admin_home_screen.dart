@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app.dart';
 import '../../config/theme.dart';
+import '../../models/store.dart';
+import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
 import 'customers_screen.dart';
@@ -27,40 +29,55 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       if (storeProvider.stores.isEmpty) {
         await storeProvider.loadStores();
       }
-      if (storeProvider.currentStore == null &&
-          storeProvider.stores.isNotEmpty) {
-        await storeProvider.selectStore(storeProvider.stores.first.id);
+      if (!mounted) return;
+      final user = context.read<AuthProvider>().user;
+      final stores = _visibleStores(storeProvider, user);
+      if (stores.isNotEmpty &&
+          !stores.any((store) => store.id == storeProvider.currentStore?.id)) {
+        await storeProvider.selectStore(stores.first.id);
       }
     });
   }
 
   void _showStorePicker() {
     final storeProvider = Provider.of<StoreProvider>(context, listen: false);
+    final user = context.read<AuthProvider>().user;
+    final stores = _visibleStores(storeProvider, user);
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: storeProvider.stores.length,
-        itemBuilder: (_, i) {
-          final store = storeProvider.stores[i];
-          return ListTile(
-            title: Text(store.name),
-            subtitle: Text(store.address),
-            onTap: () async {
-              await storeProvider.selectStore(store.id);
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (mounted) setState(() {});
-            },
-          );
-        },
-      ),
+      builder: (ctx) => stores.isEmpty
+          ? const Center(child: Text('当前账号没有已授权门店'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: stores.length,
+              itemBuilder: (_, i) {
+                final store = stores[i];
+                return ListTile(
+                  title: Text(store.name),
+                  subtitle: Text(store.address),
+                  onTap: () async {
+                    await storeProvider.selectStore(store.id);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) setState(() {});
+                  },
+                );
+              },
+            ),
     );
+  }
+
+  List<Store> _visibleStores(StoreProvider provider, User? user) {
+    if (user?.role == 'admin') return provider.stores;
+    if (user?.role != 'staff') return const [];
+    return provider.stores
+        .where((store) => user!.storeIds.contains(store.id))
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
-    if (user?.role != 'admin') {
+    if (user?.role != 'admin' && user?.role != 'staff') {
       return Scaffold(
         appBar: AppBar(title: const Text('管理端')),
         body: const Center(child: Text('当前账号没有门店管理权限')),
@@ -68,15 +85,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
     return Consumer<StoreProvider>(
       builder: (context, storeProvider, _) {
-        final store = storeProvider.currentStore;
-        final seats = storeProvider.seats;
+        final visibleStores = _visibleStores(storeProvider, user);
+        final store =
+            visibleStores.any(
+              (item) => item.id == storeProvider.currentStore?.id,
+            )
+            ? storeProvider.currentStore
+            : null;
+        final seats = store == null
+            ? const <Seat>[]
+            : storeProvider.seats
+                  .where((seat) => seat.storeId == store.id)
+                  .toList();
         final availableSeats = seats
             .where((s) => s.status == 'available')
             .length;
-        final activePeople = storeProvider.activeSessions.fold<int>(
-          0,
-          (total, session) => total + session.people,
-        );
+        final activePeople = store == null
+            ? 0
+            : storeProvider.activeSessions
+                  .where((session) => session.storeId == store.id)
+                  .fold<int>(0, (total, session) => total + session.people);
 
         return Scaffold(
           appBar: AppBar(
