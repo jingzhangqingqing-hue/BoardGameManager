@@ -54,6 +54,19 @@ flutter run -d chrome
 
 ## Firebase 模式
 
+仓库已绑定 Firebase 项目 `boardgame-9ae8a`，并包含 Web、Android、iOS
+客户端配置。连接真实项目运行：
+
+```bash
+flutter run -d chrome \
+  --dart-define=APP_BACKEND=firebase
+```
+
+当前云端已经启用匿名登录、手机号登录和 `asia-east1` Firestore，安全规则、
+索引及测试门店数据也已部署。Cloud Functions 需要先将项目升级到 Blaze
+方案；升级前，预约、签到、点单、借还和结算等服务端事务不可在真实项目中
+执行，但仍可在本地模拟器完整联调。
+
 本地模拟器不需要真实 Firebase 密钥：
 
 ```bash
@@ -107,5 +120,6 @@ functions/src/     Cloud Functions 与模拟器种子
 test/              Flutter 单元和组件测试
 ```
 
-生产上线前仍需提供真实 Firebase 项目、微信开放平台凭据，以及集石正式
-授权接口。任何第三方密钥都不应写入 Flutter 客户端或提交到 Git。
+生产上线前仍需完成 Blaze 方案授权和 Functions 部署，并提供微信开放平台
+凭据及集石正式授权接口。任何第三方密钥都不应写入 Flutter 客户端或提交到
+Git。

@@ -47,9 +47,10 @@ class _BootstrapFailureApp extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     const Text(
-                      '生产环境请运行 flutterfire configure；本地开发可同时设置 '
-                      'APP_BACKEND=firebase 和 USE_FIREBASE_EMULATORS=true；'
-                      '移除 APP_BACKEND=firebase 可使用演示模式。',
+                      '请检查 lib/firebase_options.dart 与 Firebase 项目状态；'
+                      '本地开发可同时设置 APP_BACKEND=firebase 和 '
+                      'USE_FIREBASE_EMULATORS=true；移除 APP_BACKEND=firebase '
+                      '可使用演示模式。',
                       textAlign: TextAlign.center,
                     ),
                   ],

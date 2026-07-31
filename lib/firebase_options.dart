@@ -1,97 +1,56 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Compile-safe placeholder for Firebase configuration.
+/// Firebase configuration for the BoardGame project.
 ///
-/// Running `flutterfire configure` replaces this file with project-specific
-/// values. Until then, Firebase mode can also be started with the documented
-/// `--dart-define` values.
+/// These client identifiers are safe to ship with the app. Authorization is
+/// enforced by Firebase Auth, Firestore rules, App Check, and Cloud Functions.
 class DefaultFirebaseOptions {
-  static const String _apiKey = String.fromEnvironment('FIREBASE_API_KEY');
-  static const String _projectId = String.fromEnvironment(
-    'FIREBASE_PROJECT_ID',
-  );
-  static const String _messagingSenderId = String.fromEnvironment(
-    'FIREBASE_MESSAGING_SENDER_ID',
-  );
-  static const String _storageBucket = String.fromEnvironment(
-    'FIREBASE_STORAGE_BUCKET',
-  );
-  static const String _authDomain = String.fromEnvironment(
-    'FIREBASE_AUTH_DOMAIN',
-  );
-  static const String _webAppId = String.fromEnvironment('FIREBASE_WEB_APP_ID');
-  static const String _androidAppId = String.fromEnvironment(
-    'FIREBASE_ANDROID_APP_ID',
-  );
-  static const String _iosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
-  static const String _iosBundleId = String.fromEnvironment(
-    'FIREBASE_IOS_BUNDLE_ID',
-    defaultValue: 'com.boardgameshop.boardgameShop',
-  );
-
   static FirebaseOptions get currentPlatform {
-    _requireCommonValues();
-
     if (kIsWeb) {
-      return FirebaseOptions(
-        apiKey: _apiKey,
-        appId: _required(_webAppId, 'FIREBASE_WEB_APP_ID'),
-        messagingSenderId: _messagingSenderId,
-        projectId: _projectId,
-        authDomain: _optional(_authDomain),
-        storageBucket: _optional(_storageBucket),
-      );
+      return web;
     }
 
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        return FirebaseOptions(
-          apiKey: _apiKey,
-          appId: _required(_androidAppId, 'FIREBASE_ANDROID_APP_ID'),
-          messagingSenderId: _messagingSenderId,
-          projectId: _projectId,
-          storageBucket: _optional(_storageBucket),
-        );
+        return android;
       case TargetPlatform.iOS:
+        return ios;
       case TargetPlatform.macOS:
-        return FirebaseOptions(
-          apiKey: _apiKey,
-          appId: _required(_iosAppId, 'FIREBASE_IOS_APP_ID'),
-          messagingSenderId: _messagingSenderId,
-          projectId: _projectId,
-          storageBucket: _optional(_storageBucket),
-          iosBundleId: _iosBundleId,
-        );
+        return macos;
       case TargetPlatform.linux:
       case TargetPlatform.windows:
       case TargetPlatform.fuchsia:
-        return FirebaseOptions(
-          apiKey: _apiKey,
-          appId: _required(_webAppId, 'FIREBASE_WEB_APP_ID'),
-          messagingSenderId: _messagingSenderId,
-          projectId: _projectId,
-          authDomain: _optional(_authDomain),
-          storageBucket: _optional(_storageBucket),
-        );
+        return web;
     }
   }
 
-  static void _requireCommonValues() {
-    _required(_apiKey, 'FIREBASE_API_KEY');
-    _required(_projectId, 'FIREBASE_PROJECT_ID');
-    _required(_messagingSenderId, 'FIREBASE_MESSAGING_SENDER_ID');
-  }
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDel5Rt3h06nS3Svb4BH8f9cTDT0dDww8k',
+    appId: '1:291595201431:web:f13e5be1bff0fc7967f2d2',
+    messagingSenderId: '291595201431',
+    projectId: 'boardgame-9ae8a',
+    authDomain: 'boardgame-9ae8a.firebaseapp.com',
+    storageBucket: 'boardgame-9ae8a.firebasestorage.app',
+    measurementId: 'G-88M3KCEPHS',
+  );
 
-  static String _required(String value, String name) {
-    if (value.isEmpty) {
-      throw StateError(
-        'Firebase 配置缺少 $name。请运行 flutterfire configure，'
-        '或通过 --dart-define 提供配置。',
-      );
-    }
-    return value;
-  }
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyCum0vFi79rK8S0NxYQQlvbBjUXJ61dWiY',
+    appId: '1:291595201431:android:aedaa7f605672fa867f2d2',
+    messagingSenderId: '291595201431',
+    projectId: 'boardgame-9ae8a',
+    storageBucket: 'boardgame-9ae8a.firebasestorage.app',
+  );
 
-  static String? _optional(String value) => value.isEmpty ? null : value;
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyA74KcaYntseCdg6AkbWygICqmyKl3P2OI',
+    appId: '1:291595201431:ios:88236bcc06c3e11d67f2d2',
+    messagingSenderId: '291595201431',
+    projectId: 'boardgame-9ae8a',
+    storageBucket: 'boardgame-9ae8a.firebasestorage.app',
+    iosBundleId: 'com.boardgameshop.boardgameShop',
+  );
+
+  static const FirebaseOptions macos = ios;
 }

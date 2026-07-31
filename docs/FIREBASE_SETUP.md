@@ -100,11 +100,36 @@ npm run test:emulator
 
 ## 4. 生产项目绑定
 
-先创建 Firebase 项目，启用 Authentication、Firestore 和 Cloud Functions。
-手机号登录需要在 Authentication 中启用 Phone Provider。Functions 和对外
-网络请求通常需要开通计费方案。
+当前仓库已经绑定以下测试项目：
 
-安装并登录工具：
+| 配置 | 当前值 |
+| --- | --- |
+| Firebase 项目 | `boardgame-9ae8a` |
+| Firestore | `(default)`，`asia-east1` |
+| Authentication | Phone、Anonymous 已启用 |
+| Web App | `BoardGame Web` |
+| Android 包名 | `com.boardgameshop.boardgame_shop` |
+| iOS Bundle ID | `com.boardgameshop.boardgameShop` |
+| Firestore Rules / Indexes | 已部署 |
+| Cloud Functions | 等待 Blaze 方案 |
+
+项目绑定保存在 `.firebaserc`，客户端参数位于
+`lib/firebase_options.dart`、`android/app/google-services.json` 和
+`ios/Runner/GoogleService-Info.plist`。这些是 Firebase 客户端公开标识，
+不是管理员凭据。
+
+真实项目运行不设置 `USE_FIREBASE_EMULATORS`：
+
+```bash
+flutter run \
+  --dart-define=APP_BACKEND=firebase
+```
+
+当前 Spark 项目的新项目短信额度为每天 10 条。提高短信额度、部署 Cloud
+Functions 及执行 Functions 的对外网络请求，需要先在 Firebase Console
+明确升级到 Blaze 方案。升级是账单操作，不应由自动化脚本隐式完成。
+
+需要改绑其他 Firebase 项目时，再安装并登录工具：
 
 ```bash
 npm install --global firebase-tools
@@ -118,13 +143,8 @@ firebase login
 flutterfire configure
 ```
 
-该命令会用真实项目参数更新 `lib/firebase_options.dart`，并生成 Android 与
-iOS 所需的平台配置。生产运行不设置 `USE_FIREBASE_EMULATORS`：
-
-```bash
-flutter run \
-  --dart-define=APP_BACKEND=firebase
-```
+该命令会更新 `lib/firebase_options.dart`，并生成 Android 与 iOS 所需的
+平台配置。
 
 ## 5. 权限配置
 
@@ -167,7 +187,8 @@ Firestore 门店文档中的计费配置格式：
 
 签到码不保存在门店公开文档中。`checkIn` 函数会读取客户端不可访问的
 `store_secrets/{storeId}` 哈希，`setStoreCheckinCode` 函数仅允许该门店
-员工或连锁管理员更新签到码。模拟器种子数据使用 `8888`。
+员工或连锁管理员更新签到码。模拟器和当前测试项目初始数据使用 `8888`；
+Functions 部署且管理员权限配置完成后，应立即从管理端轮换。
 
 ## 6. 微信与 BGG
 
@@ -202,13 +223,23 @@ npm run test:emulator
 cd ..
 ```
 
-部署 Firestore Rules、索引和 Functions：
+Firestore Rules 和索引可以在 Spark 方案部署：
 
 ```bash
 firebase deploy \
-  --only firestore:rules,firestore:indexes,functions
+  --only firestore:rules,firestore:indexes \
+  --project boardgame-9ae8a
 ```
 
-部署目标应在 Firebase CLI 当前项目或 `--project <project-id>` 中明确指定。
-部署后使用普通顾客账号和管理员账号分别验证预约、下单、借还、结算和库存
-更新，确认权限拒绝与业务成功路径都符合预期。
+项目升级到 Blaze 方案后再部署 Functions：
+
+```bash
+firebase deploy \
+  --only functions \
+  --project boardgame-9ae8a
+```
+
+部署后使用普通顾客账号和管理员账号分别验证预约、签到、下单、借还、结算
+和库存更新，确认权限拒绝与业务成功路径都符合预期。2026-07-31 已完成真实
+项目的匿名登录、用户文档创建、门店读取、桌游读取、推荐问卷写入和推荐结果
+冒烟测试。
