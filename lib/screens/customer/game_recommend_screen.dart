@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../models/game.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/game_provider.dart';
+import '../../providers/store_provider.dart';
 import '../../services/recommendation_service.dart';
+import 'game_detail_screen.dart';
 
 class GameRecommendScreen extends StatefulWidget {
   const GameRecommendScreen({super.key});
@@ -14,7 +19,7 @@ class _GameRecommendScreenState extends State<GameRecommendScreen> {
   final RecommendationService _recommendationService = RecommendationService();
 
   int _currentStep = 0;
-  int _playerCount = 3;
+  int _playerCount = 4;
   String _gameType = 'strategy';
   int _duration = 60;
   String _beginnerLevel = 'mixed';
@@ -54,9 +59,7 @@ class _GameRecommendScreenState extends State<GameRecommendScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('桌游推荐'),
-      ),
+      appBar: AppBar(title: const Text('桌游推荐')),
       body: _isRecommending ? _buildLoading() : _buildContent(),
     );
   }
@@ -124,7 +127,9 @@ class _GameRecommendScreenState extends State<GameRecommendScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                ...List.generate(_questions[_currentStep].options.length, (index) {
+                ...List.generate(_questions[_currentStep].options.length, (
+                  index,
+                ) {
                   final option = _questions[_currentStep].options[index];
                   final value = _questions[_currentStep].values[index];
                   return Padding(
@@ -202,109 +207,88 @@ class _GameRecommendScreenState extends State<GameRecommendScreen> {
     });
   }
 
-  void _getRecommendations() {
+  Future<void> _getRecommendations() async {
     setState(() => _isRecommending = true);
+    final storeProvider = context.read<StoreProvider>();
+    final gameProvider = context.read<GameProvider>();
+    final userId = context.read<AuthProvider>().user?.id;
 
-    // Simulate API call with demo data
-    Future.delayed(const Duration(seconds: 1), () {
+    try {
+      if (storeProvider.stores.isEmpty) {
+        await storeProvider.loadStores();
+      }
+      if (storeProvider.currentStore == null &&
+          storeProvider.stores.isNotEmpty) {
+        await storeProvider.selectStore(storeProvider.stores.first.id);
+      }
+      final store = storeProvider.currentStore;
+      if (store == null) {
+        throw StateError(storeProvider.error ?? '请先选择门店');
+      }
+
+      await gameProvider.loadGames(store.id);
+      if (gameProvider.error != null) {
+        throw StateError(gameProvider.error ?? '游戏加载失败');
+      }
       final answers = RecommendationAnswer(
         id: '',
-        storeId: '',
+        userId: userId,
+        storeId: store.id,
         playerCount: _playerCount,
         gameType: _gameType,
         duration: _duration,
         beginnerLevel: _beginnerLevel,
         stylePreference: _stylePreference,
       );
+      final candidates = gameProvider.games
+          .where((game) => game.availableCount > 0)
+          .map((game) => game.toDetail())
+          .toList();
+      final recommendations = _recommendationService.recommendGames(
+        candidates,
+        answers,
+        topN: 5,
+      );
 
-      // Demo games - in production, fetch from BGG/集石
-      final games = _getDemoGames();
+      try {
+        await _recommendationService.saveAnswer(
+          RecommendationAnswer(
+            id: '',
+            userId: userId,
+            storeId: answers.storeId,
+            playerCount: answers.playerCount,
+            gameType: answers.gameType,
+            duration: answers.duration,
+            beginnerLevel: answers.beginnerLevel,
+            stylePreference: answers.stylePreference,
+            recommendedGameIds: recommendations.map((game) => game.id).toList(),
+          ),
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('推荐已生成，但推荐记录保存失败')));
+        }
+      }
 
-      setState(() {
-        _recommendations = _recommendationService.recommendGames(games, answers);
-        _isRecommending = false;
-      });
-    });
-  }
-
-  List<GameDetail> _getDemoGames() {
-    return [
-      GameDetail(
-        id: '1',
-        name: '卡坦岛',
-        minPlayers: 3,
-        maxPlayers: 4,
-        playTime: 90,
-        complexity: 1.8,
-        categories: ['strategy', 'family'],
-        mechanics: ['engine building', 'negotiation'],
-        scoringTypes: [
-          ScoringType(type: 'score', label: '积分制', fields: [
-            ScoringField(key: 'points', label: '得分', type: 'number'),
-          ]),
-        ],
-      ),
-      GameDetail(
-        id: '2',
-        name: '德国心脏病',
-        minPlayers: 2,
-        maxPlayers: 6,
-        playTime: 30,
-        complexity: 1.0,
-        categories: ['party', 'family'],
-        mechanics: ['reaction', 'hand management'],
-        scoringTypes: [
-          ScoringType(type: 'winloss', label: '胜负制', fields: [
-            ScoringField(key: 'result', label: '结果', type: 'select', options: ['胜利', '失败']),
-          ]),
-        ],
-      ),
-      GameDetail(
-        id: '3',
-        name: '璀璨宝石',
-        minPlayers: 2,
-        maxPlayers: 4,
-        playTime: 45,
-        complexity: 2.0,
-        categories: ['strategy'],
-        mechanics: ['engine building', 'set collection'],
-        scoringTypes: [
-          ScoringType(type: 'score', label: '积分制', fields: [
-            ScoringField(key: 'points', label: '得分', type: 'number'),
-          ]),
-        ],
-      ),
-      GameDetail(
-        id: '4',
-        name: '星际旅行',
-        minPlayers: 3,
-        maxPlayers: 6,
-        playTime: 60,
-        complexity: 2.5,
-        categories: ['strategy', 'cooperative'],
-        mechanics: ['cooperative', 'team'],
-        scoringTypes: [
-          ScoringType(type: 'score', label: '积分制', fields: [
-            ScoringField(key: 'points', label: '得分', type: 'number'),
-          ]),
-        ],
-      ),
-      GameDetail(
-        id: '5',
-        name: '狼人杀',
-        minPlayers: 6,
-        maxPlayers: 12,
-        playTime: 45,
-        complexity: 1.5,
-        categories: ['party', 'detective'],
-        mechanics: ['hidden roles', 'bluffing'],
-        scoringTypes: [
-          ScoringType(type: 'winloss', label: '胜负制', fields: [
-            ScoringField(key: 'result', label: '结果', type: 'select', options: ['胜利', '失败']),
-          ]),
-        ],
-      ),
-    ];
+      if (!mounted) return;
+      setState(() => _recommendations = recommendations);
+      if (recommendations.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('当前门店暂无可推荐库存')));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('推荐加载失败，请稍后重试')));
+    } finally {
+      if (mounted) {
+        setState(() => _isRecommending = false);
+      }
+    }
   }
 
   Widget _buildRecommendations() {
@@ -340,9 +324,10 @@ class _GameRecommendScreenState extends State<GameRecommendScreen> {
               return _RecommendationCard(
                 game: game,
                 rank: index + 1,
+                onTap: () => _openGameDetail(game.id),
                 answers: RecommendationAnswer(
                   id: '',
-                  storeId: '',
+                  storeId: context.read<StoreProvider>().currentStore?.id ?? '',
                   playerCount: _playerCount,
                   gameType: _gameType,
                   duration: _duration,
@@ -355,6 +340,19 @@ class _GameRecommendScreenState extends State<GameRecommendScreen> {
         ),
       ],
     );
+  }
+
+  void _openGameDetail(String gameId) {
+    final games = context.read<GameProvider>().games;
+    for (final game in games) {
+      if (game.id == gameId) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => GameDetailScreen(game: game)),
+        );
+        return;
+      }
+    }
   }
 }
 
@@ -406,11 +404,13 @@ class _RecommendationCard extends StatelessWidget {
   final GameDetail game;
   final int rank;
   final RecommendationAnswer answers;
+  final VoidCallback onTap;
 
   const _RecommendationCard({
     required this.game,
     required this.rank,
     required this.answers,
+    required this.onTap,
   });
 
   @override
@@ -441,80 +441,87 @@ class _RecommendationCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            // Rank badge
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: rankColor.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              // Rank badge
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: rankColor.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(rankIcon, color: rankColor, size: 24),
               ),
-              child: Icon(rankIcon, color: rankColor, size: 24),
-            ),
-            const SizedBox(width: 12),
-            // Game info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(width: 12),
+              // Game info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      game.name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${game.playerRange} · ${game.playTimeFormatted} · 复杂度 ${game.complexityLabel}',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                    ),
+                    const SizedBox(height: 8),
+                    // Tags
+                    Wrap(
+                      spacing: 6,
+                      children: game.categories.take(3).map((cat) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            cat,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.primaryColor,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              // Match percentage
+              Column(
                 children: [
                   Text(
-                    game.name,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                    '$percentage%',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: _getMatchColor(percentage),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${game.playerRange} · ${game.playTimeFormatted} · 复杂度 ${game.complexityLabel}',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                  ),
-                  const SizedBox(height: 8),
-                  // Tags
-                  Wrap(
-                    spacing: 6,
-                    children: game.categories.take(3).map((cat) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          cat,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.primaryColor,
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                  const Text(
+                    '匹配',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
               ),
-            ),
-            // Match percentage
-            Column(
-              children: [
-                Text(
-                  '$percentage%',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: _getMatchColor(percentage),
-                  ),
-                ),
-                const Text(
-                  '匹配',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

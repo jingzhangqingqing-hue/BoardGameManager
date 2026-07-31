@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.role == 'admin';
+    }
+
+    function isStaff(storeId) {
+      return signedIn() && (
+        isAdmin() ||
+        (
+          request.auth.token.role == 'staff' &&
+          request.auth.token.storeIds is list &&
+          request.auth.token.storeIds.hasAny([storeId])
+        )
+      );
+    }
+
+    function validInitialRole() {
+      return request.resource.data.role == 'customer' ||
+        (
+          request.auth.token.role in ['admin', 'staff'] &&
+          request.resource.data.role == request.auth.token.role
+        );
+    }
+
+    function linkedAccountsContainNoTokens(accounts) {
+      return accounts == null || (
+        accounts is map &&
+        (
+          !('bgg' in accounts) ||
+          accounts.bgg == null ||
+          (
+            accounts.bgg is map &&
+            !('oauthToken' in accounts.bgg) &&
+            !('accessToken' in accounts.bgg) &&
+            !('refreshToken' in accounts.bgg)
+          )
+        ) &&
+        (
+          !('jishi' in accounts) ||
+          accounts.jishi == null ||
+          (
+            accounts.jishi is map &&
+            !('oauthToken' in accounts.jishi) &&
+            !('accessToken' in accounts.jishi) &&
+            !('refreshToken' in accounts.jishi)
+          )
+        )
+      );
+    }
+
+    function validGameInventory(data) {
+      return data.totalCount is int &&
+        data.availableCount is int &&
+        data.totalCount >= 0 &&
+        data.availableCount >= 0 &&
+        data.availableCount <= data.totalCount;
+    }
+
+    function validSeat(data) {
+      return data.capacity is int &&
+        data.capacity > 0 &&
+        data.status in ['available', 'occupied', 'booked', 'maintenance'];
+    }
+
+    function validProduct(data) {
+      return data.price is number &&
+        data.stock is int &&
+        data.price >= 0 &&
+        data.stock >= 0;
+    }
+
+    function validOrderTransition(before, after) {
+      return before == after ||
+        (before == 'pending' && after == 'processing') ||
+        (before == 'processing' && after == 'completed');
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() &&
+        (request.auth.uid == userId || isAdmin());
+      allow create: if signedIn() &&
+        request.auth.uid == userId &&
+        validInitialRole() &&
+        linkedAccountsContainNoTokens(request.resource.data.linkedAccounts);
+      allow update: if isAdmin() || (
+        signedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'linkedAccounts', 'updatedAt']) &&
+        linkedAccountsContainNoTokens(request.resource.data.linkedAccounts)
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /stores/{storeId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /store_secrets/{storeId} {
+      allow read, write: if false;
+    }
+
+    match /seats/{seatId} {
+      allow read: if signedIn();
+      allow create: if isStaff(request.resource.data.storeId) &&
+        validSeat(request.resource.data);
+      allow update: if isStaff(resource.data.storeId) &&
+        request.resource.data.storeId == resource.data.storeId &&
+        validSeat(request.resource.data);
+      allow delete: if isStaff(resource.data.storeId);
+    }
+
+    match /bookings/{bookingId} {
+      allow create: if false;
+      allow read: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isStaff(resource.data.storeId)
+      );
+      allow update: if (
+          isStaff(resource.data.storeId) &&
+          request.resource.data.storeId == resource.data.storeId &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status in
+            ['pending', 'confirmed', 'checked_in', 'cancelled']
+        ) || (
+          signedIn() &&
+          resource.data.userId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt']) &&
+          request.resource.data.status == 'cancelled' &&
+          resource.data.status in ['pending', 'confirmed']
+        );
+      allow delete: if false;
+    }
+
+    match /sessions/{sessionId} {
+      allow create: if false;
+      allow read: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isStaff(resource.data.storeId)
+      );
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /games/{gameId} {
+      allow read: if signedIn();
+      allow create: if isStaff(request.resource.data.storeId) &&
+        validGameInventory(request.resource.data);
+      allow update: if isStaff(resource.data.storeId) &&
+        request.resource.data.storeId == resource.data.storeId &&
+        validGameInventory(request.resource.data);
+      allow delete: if isStaff(resource.data.storeId);
+    }
+
+    match /products/{productId} {
+      allow read: if signedIn();
+      allow create: if isStaff(request.resource.data.storeId) &&
+        validProduct(request.resource.data);
+      allow update: if isStaff(resource.data.storeId) &&
+        request.resource.data.storeId == resource.data.storeId &&
+        validProduct(request.resource.data);
+      allow delete: if isStaff(resource.data.storeId);
+    }
+
+    match /orders/{orderId} {
+      allow create: if false;
+      allow read: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isStaff(resource.data.storeId)
+      );
+      allow update: if isStaff(resource.data.storeId) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt']) &&
+        validOrderTransition(
+          resource.data.status,
+          request.resource.data.status
+        );
+      allow delete: if false;
+    }
+
+    match /game_borrows/{borrowId} {
+      allow create: if false;
+      allow read: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isStaff(resource.data.storeId)
+      );
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /game_records/{recordId} {
+      allow create: if signedIn() &&
+        request.resource.data.ownerId == request.auth.uid;
+      allow read: if signedIn() &&
+        resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() &&
+        resource.data.ownerId == request.auth.uid &&
+        request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() &&
+        resource.data.ownerId == request.auth.uid;
+    }
+
+    match /recommendation_answers/{answerId} {
+      allow create: if signedIn() &&
+        request.resource.data.userId == request.auth.uid;
+      allow read, delete: if signedIn() &&
+        resource.data.userId == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /bgg_cache/{cacheId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

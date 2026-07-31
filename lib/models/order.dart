@@ -1,6 +1,8 @@
+import 'model_parsing.dart';
+
 class Order {
   final String id;
-  final String oderId;
+  final String userId;
   final String? sessionId;
   final String storeId;
   final List<OrderItem> items;
@@ -10,7 +12,7 @@ class Order {
 
   Order({
     required this.id,
-    required this.oderId,
+    required this.userId,
     this.sessionId,
     required this.storeId,
     this.items = const [],
@@ -22,31 +24,52 @@ class Order {
   factory Order.fromMap(Map<String, dynamic> map, String id) {
     return Order(
       id: id,
-      oderId: map['userId'] ?? '',
+      userId: map['userId'] ?? '',
       sessionId: map['sessionId'],
       storeId: map['storeId'] ?? '',
-      items: (map['items'] as List<dynamic>?)
+      items:
+          (map['items'] as List<dynamic>?)
               ?.map((e) => OrderItem.fromMap(e))
               .toList() ??
           [],
       totalPrice: (map['totalPrice'] ?? 0).toDouble(),
       status: map['status'] ?? 'pending',
-      createdAt: map['createdAt'] != null
-          ? DateTime.parse(map['createdAt'])
-          : DateTime.now(),
+      createdAt: dateTimeOrNow(map['createdAt']),
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'userId': oderId,
+      'userId': userId,
       'sessionId': sessionId,
       'storeId': storeId,
       'items': items.map((e) => e.toMap()).toList(),
       'totalPrice': totalPrice,
       'status': status,
-      'createdAt': createdAt.toIso8601String(),
+      'createdAt': createdAt,
     };
+  }
+
+  Order copyWith({
+    String? id,
+    String? userId,
+    String? sessionId,
+    String? storeId,
+    List<OrderItem>? items,
+    double? totalPrice,
+    String? status,
+    DateTime? createdAt,
+  }) {
+    return Order(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      sessionId: sessionId ?? this.sessionId,
+      storeId: storeId ?? this.storeId,
+      items: items ?? this.items,
+      totalPrice: totalPrice ?? this.totalPrice,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+    );
   }
 }
 
@@ -132,5 +155,29 @@ class Product {
       'stock': stock,
       'status': status,
     };
+  }
+
+  Product copyWith({
+    String? id,
+    String? storeId,
+    String? name,
+    String? category,
+    double? price,
+    String? description,
+    String? imageUrl,
+    int? stock,
+    String? status,
+  }) {
+    return Product(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      price: price ?? this.price,
+      description: description ?? this.description,
+      imageUrl: imageUrl ?? this.imageUrl,
+      stock: stock ?? this.stock,
+      status: status ?? this.status,
+    );
   }
 }

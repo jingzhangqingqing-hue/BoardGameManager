@@ -1,153 +1,166 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
-import '../../models/order.dart';
+import '../../models/order.dart' as models;
+import '../../services/order_service.dart';
 
 class CartScreen extends StatefulWidget {
   final String sessionId;
+  final String storeId;
+  final String userId;
 
-  const CartScreen({super.key, required this.sessionId});
+  const CartScreen({
+    super.key,
+    required this.sessionId,
+    required this.storeId,
+    required this.userId,
+  });
 
   @override
   State<CartScreen> createState() => _CartScreenState();
 }
 
 class _CartScreenState extends State<CartScreen> {
-  final List<_CartItem> _items = [
-    _CartItem(name: '可乐', price: 8, quantity: 2),
-    _CartItem(name: '雪碧', price: 8, quantity: 1),
-    _CartItem(name: '薯片', price: 15, quantity: 1),
-    _CartItem(name: '爆米花', price: 20, quantity: 1),
-  ];
+  final OrderService _orderService = OrderService();
+  final Map<String, int> _quantities = {};
+  List<models.Product> _products = [];
+  bool _loading = true;
+  bool _submitting = false;
 
-  double get _totalPrice => _items.fold(0, (sum, item) => sum + item.price * item.quantity);
+  int get _totalQuantity =>
+      _quantities.values.fold(0, (total, quantity) => total + quantity);
+
+  double get _totalPrice => _products.fold(0, (total, product) {
+    return total + product.price * (_quantities[product.id] ?? 0);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    final products = await _orderService.getProducts(widget.storeId);
+    if (!mounted) return;
+    setState(() {
+      _products = products;
+      _loading = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('购物车')),
-      body: _items.isEmpty ? _buildEmptyCart() : _buildCartList(),
-      bottomNavigationBar: _items.isEmpty ? null : _buildBottomBar(),
-    );
-  }
-
-  Widget _buildEmptyCart() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.shopping_cart_outlined, size: 80, color: Colors.grey[400]),
-          const SizedBox(height: 16),
-          Text(
-            '购物车是空的',
-            style: TextStyle(color: Colors.grey[600], fontSize: 16),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '快去点单吧',
-            style: TextStyle(color: Colors.grey[500], fontSize: 14),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCartList() {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _items.length,
-      itemBuilder: (context, index) {
-        final item = _items[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                // Product icon
-                Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.fastfood, color: AppTheme.primaryColor),
-                ),
-                const SizedBox(width: 12),
-                // Product info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.name,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        '¥${item.price}',
-                        style: TextStyle(color: Colors.grey[600]),
-                      ),
-                    ],
-                  ),
-                ),
-                // Quantity controls
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () {
-                        if (item.quantity > 1) {
-                          setState(() => item.quantity--);
-                        } else {
-                          setState(() => _items.removeAt(index));
-                        }
-                      },
-                      icon: const Icon(Icons.remove_circle_outline),
-                      iconSize: 24,
-                      color: AppTheme.primaryColor,
-                    ),
-                    Text(
-                      '${item.quantity}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                    ),
-                    IconButton(
-                      onPressed: () => setState(() => item.quantity++),
-                      icon: const Icon(Icons.add_circle_outline),
-                      iconSize: 24,
-                      color: AppTheme.primaryColor,
-                    ),
-                  ],
-                ),
-              ],
+      appBar: AppBar(title: const Text('门店点单')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _products.isEmpty
+          ? const Center(child: Text('该门店暂无可售商品'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _products.length,
+              itemBuilder: (context, index) {
+                return _buildProduct(_products[index]);
+              },
             ),
-          ),
-        );
-      },
+      bottomNavigationBar: _loading || _products.isEmpty
+          ? null
+          : _buildBottomBar(),
+    );
+  }
+
+  Widget _buildProduct(models.Product product) {
+    final quantity = _quantities[product.id] ?? 0;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                product.category == '饮料'
+                    ? Icons.local_drink_outlined
+                    : Icons.fastfood_outlined,
+                color: AppTheme.primaryColor,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '¥${product.price.toStringAsFixed(0)} · 库存 ${product.stock}',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: '减少',
+              onPressed: quantity > 0
+                  ? () => setState(() {
+                      _quantities[product.id] = quantity - 1;
+                    })
+                  : null,
+              icon: const Icon(Icons.remove_circle_outline),
+            ),
+            SizedBox(
+              width: 24,
+              child: Text('$quantity', textAlign: TextAlign.center),
+            ),
+            IconButton(
+              tooltip: '增加',
+              onPressed: quantity < product.stock
+                  ? () => setState(() {
+                      _quantities[product.id] = quantity + 1;
+                    })
+                  : null,
+              icon: const Icon(Icons.add_circle_outline),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildBottomBar() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
         child: Row(
           children: [
-            // Total
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('合计', style: TextStyle(color: Colors.grey)),
+                  Text(
+                    '已选 $_totalQuantity 件',
+                    style: TextStyle(color: Colors.grey[600]),
+                  ),
                   Text(
                     '¥${_totalPrice.toStringAsFixed(1)}',
                     style: const TextStyle(
@@ -159,13 +172,16 @@ class _CartScreenState extends State<CartScreen> {
                 ],
               ),
             ),
-            // Checkout button
-            ElevatedButton(
-              onPressed: _checkout,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-              ),
-              child: const Text('提交订单'),
+            ElevatedButton.icon(
+              onPressed: _totalQuantity == 0 || _submitting ? null : _checkout,
+              icon: _submitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.receipt_long),
+              label: const Text('提交订单'),
             ),
           ],
         ),
@@ -173,37 +189,62 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  void _checkout() {
-    showDialog(
+  Future<void> _checkout() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('确认订单'),
-        content: Text('共 $_items.length 件商品\n合计：¥${_totalPrice.toStringAsFixed(1)}'),
+        content: Text(
+          '共 $_totalQuantity 件商品\n'
+          '合计：¥${_totalPrice.toStringAsFixed(1)}',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('取消'),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('订单已提交')),
-              );
-              Navigator.pop(context);
-            },
-            child: const Text('确认'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('确认下单'),
           ),
         ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _submitting = true);
+    try {
+      final items = _products
+          .where((product) => (_quantities[product.id] ?? 0) > 0)
+          .map(
+            (product) => models.OrderItem(
+              productId: product.id,
+              name: product.name,
+              quantity: _quantities[product.id]!,
+              price: product.price,
+            ),
+          )
+          .toList();
+      await _orderService.createOrder(
+        models.Order(
+          id: '',
+          userId: widget.userId,
+          sessionId: widget.sessionId,
+          storeId: widget.storeId,
+          items: items,
+        ),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('订单已提交，等待门店处理')));
+      Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error'.replaceFirst('Bad state: ', ''))),
+      );
+    }
   }
-}
-
-class _CartItem {
-  final String name;
-  final double price;
-  int quantity;
-
-  _CartItem({required this.name, required this.price, this.quantity = 1});
 }

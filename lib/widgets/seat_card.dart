@@ -67,7 +67,10 @@ class SeatCard extends StatelessWidget {
             ),
             Text(
               '$capacity人',
-              style: TextStyle(color: textColor.withValues(alpha: 0.7), fontSize: 11),
+              style: TextStyle(
+                color: textColor.withValues(alpha: 0.7),
+                fontSize: 11,
+              ),
             ),
           ],
         ),

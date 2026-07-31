@@ -3,7 +3,7 @@ import '../models/store.dart';
 import '../services/store_service.dart';
 
 class StoreProvider extends ChangeNotifier {
-  StoreService? _storeService;
+  final StoreService _storeService = StoreService();
 
   List<Store> _stores = [];
   Store? _currentStore;
@@ -19,18 +19,13 @@ class StoreProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  StoreProvider() {
-    _storeService = StoreService();
-  }
-
   Future<void> loadStores() async {
-    if (_storeService == null) return;
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      _stores = await _storeService!.getStores();
+      _stores = await _storeService.getStores();
     } catch (e) {
       _error = e.toString();
     }
@@ -40,12 +35,12 @@ class StoreProvider extends ChangeNotifier {
   }
 
   Future<void> selectStore(String storeId) async {
-    if (_storeService == null) return;
     _isLoading = true;
+    _error = null;
     notifyListeners();
 
     try {
-      _currentStore = await _storeService!.getStore(storeId);
+      _currentStore = await _storeService.getStore(storeId);
       if (_currentStore != null) {
         await loadSeats(storeId);
         await loadActiveSessions(storeId);
@@ -59,9 +54,8 @@ class StoreProvider extends ChangeNotifier {
   }
 
   Future<void> loadSeats(String storeId) async {
-    if (_storeService == null) return;
     try {
-      _seats = await _storeService!.getSeats(storeId);
+      _seats = await _storeService.getSeats(storeId);
     } catch (e) {
       _error = e.toString();
     }
@@ -69,9 +63,8 @@ class StoreProvider extends ChangeNotifier {
   }
 
   Future<void> loadActiveSessions(String storeId) async {
-    if (_storeService == null) return;
     try {
-      _activeSessions = await _storeService!.getActiveSessions(storeId);
+      _activeSessions = await _storeService.getActiveSessions(storeId);
     } catch (e) {
       _error = e.toString();
     }
@@ -79,18 +72,11 @@ class StoreProvider extends ChangeNotifier {
   }
 
   Future<void> updateSeatStatus(String seatId, String status) async {
-    if (_storeService == null) return;
     try {
-      await _storeService!.updateSeatStatus(seatId, status);
+      await _storeService.updateSeatStatus(seatId, status);
       final index = _seats.indexWhere((s) => s.id == seatId);
       if (index != -1) {
-        _seats[index] = Seat(
-          id: _seats[index].id,
-          storeId: _seats[index].storeId,
-          name: _seats[index].name,
-          capacity: _seats[index].capacity,
-          status: status,
-        );
+        _seats[index] = _seats[index].copyWith(status: status);
         notifyListeners();
       }
     } catch (e) {
@@ -99,14 +85,33 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> setStoreCheckinCode(String checkinCode) async {
+    final storeId = _currentStore?.id;
+    if (storeId == null) {
+      _error = '请先选择门店';
+      notifyListeners();
+      return false;
+    }
+    try {
+      _error = null;
+      await _storeService.setStoreCheckinCode(storeId, checkinCode);
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<Session?> startSession({
     required String userId,
     required String storeId,
     String? seatId,
     required int people,
+    required String checkinCode,
   }) async {
-    if (_storeService == null) return null;
     try {
+      _error = null;
       final session = Session(
         id: '',
         userId: userId,
@@ -115,8 +120,17 @@ class StoreProvider extends ChangeNotifier {
         startTime: DateTime.now(),
         people: people,
       );
-      final newSession = await _storeService!.createSession(session);
+      final newSession = await _storeService.createSession(
+        session,
+        checkinCode: checkinCode,
+      );
       _activeSessions.add(newSession);
+      if (seatId != null) {
+        final index = _seats.indexWhere((seat) => seat.id == seatId);
+        if (index != -1) {
+          _seats[index] = _seats[index].copyWith(status: 'occupied');
+        }
+      }
       notifyListeners();
       return newSession;
     } catch (e) {
@@ -126,27 +140,42 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> endSession(String sessionId, double fee) async {
-    if (_storeService == null) return;
+  Future<Session?> endSession(String sessionId, double fee) async {
     try {
-      await _storeService!.endSession(sessionId, fee);
+      _error = null;
+      Session? session;
+      for (final item in _activeSessions) {
+        if (item.id == sessionId) {
+          session = item;
+          break;
+        }
+      }
+      final completed = await _storeService.endSession(sessionId, fee);
       _activeSessions.removeWhere((s) => s.id == sessionId);
+      final seatId = completed.seatId ?? session?.seatId;
+      if (seatId != null) {
+        final seatIndex = _seats.indexWhere((seat) => seat.id == seatId);
+        if (seatIndex != -1) {
+          _seats[seatIndex] = _seats[seatIndex].copyWith(status: 'available');
+        }
+      }
       notifyListeners();
+      return completed;
     } catch (e) {
       _error = e.toString();
       notifyListeners();
+      return null;
     }
   }
 
   Future<List<Booking>> getBookings(String storeId) async {
-    if (_storeService == null) return [];
-    return await _storeService!.getBookings(storeId);
+    return _storeService.getBookings(storeId);
   }
 
   Future<Booking?> createBooking(Booking booking) async {
-    if (_storeService == null) return null;
     try {
-      return await _storeService!.createBooking(booking);
+      _error = null;
+      return await _storeService.createBooking(booking);
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -155,9 +184,22 @@ class StoreProvider extends ChangeNotifier {
   }
 
   Future<void> cancelBooking(String bookingId) async {
-    if (_storeService == null) return;
     try {
-      await _storeService!.cancelBooking(bookingId);
+      await _storeService.cancelBooking(bookingId);
+      notifyListeners();
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<Booking?> getCheckInBooking(String userId, String storeId) {
+    return _storeService.getCheckInBooking(userId, storeId);
+  }
+
+  Future<void> updateBookingStatus(String bookingId, String status) async {
+    try {
+      await _storeService.updateBookingStatus(bookingId, status);
       notifyListeners();
     } catch (e) {
       _error = e.toString();

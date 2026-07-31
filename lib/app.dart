@@ -7,6 +7,7 @@ import 'providers/game_provider.dart';
 import 'providers/store_provider.dart';
 import 'screens/admin/admin_home_screen.dart';
 import 'screens/customer/home_screen.dart';
+import 'screens/customer/login_screen.dart';
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -37,9 +38,14 @@ class AuthWrapper extends StatelessWidget {
     final authProvider = Provider.of<AuthProvider>(context);
 
     if (authProvider.isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    final user = authProvider.user;
+    if (user != null) {
+      return user.role == 'admin' || user.role == 'staff'
+          ? const AdminHomeScreen()
+          : const CustomerHomeScreen();
     }
 
     return const RoleSelectionScreen();
@@ -50,19 +56,26 @@ class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
 
   Future<void> _enterAsCustomer(BuildContext context) async {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
-    await auth.signInAsGuest();
-    if (!context.mounted) return;
-    Navigator.pushReplacement(
+    Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CustomerHomeScreen()),
+      MaterialPageRoute(builder: (_) => const CustomerLoginScreen()),
     );
   }
 
   Future<void> _enterAsAdmin(BuildContext context) async {
+    if (AppConfig.useFirebase) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CustomerLoginScreen(requiredRole: 'admin'),
+        ),
+      );
+      return;
+    }
+
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final storeProvider = Provider.of<StoreProvider>(context, listen: false);
-    await auth.signInAsGuest();
+    await auth.signInAsGuest(role: 'admin');
     await storeProvider.loadStores();
     if (storeProvider.stores.isNotEmpty) {
       await storeProvider.selectStore(storeProvider.stores.first.id);
@@ -92,20 +105,22 @@ class RoleSelectionScreen extends StatelessWidget {
               Text(
                 '桌游店',
                 style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
-                    ),
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 '选择您的身份',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: AppTheme.textSecondary,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: AppTheme.textSecondary),
               ),
               const SizedBox(height: 8),
               Text(
-                '演示模式 · 签到码 ${AppConfig.demoCheckinCode}',
+                AppConfig.useDemoMode
+                    ? '演示模式 · 签到码 ${AppConfig.demoCheckinCode}'
+                    : '云端模式 · 数据实时同步',
                 style: TextStyle(color: Colors.grey[600], fontSize: 13),
               ),
               const SizedBox(height: 48),

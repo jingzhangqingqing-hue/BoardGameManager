@@ -1,3 +1,5 @@
+import 'model_parsing.dart';
+
 class Game {
   final String id;
   final String storeId;
@@ -10,6 +12,13 @@ class Game {
   final String? jishiId;
   final String? description;
   final String? imageUrl;
+  final int minPlayers;
+  final int maxPlayers;
+  final int playTime;
+  final double complexity;
+  final List<String> categories;
+  final List<String> mechanics;
+  final List<ScoringType> scoringTypes;
 
   Game({
     required this.id,
@@ -23,6 +32,13 @@ class Game {
     this.jishiId,
     this.description,
     this.imageUrl,
+    this.minPlayers = 2,
+    this.maxPlayers = 4,
+    this.playTime = 60,
+    this.complexity = 2,
+    this.categories = const [],
+    this.mechanics = const [],
+    this.scoringTypes = const [],
   });
 
   factory Game.fromMap(Map<String, dynamic> map, String id) {
@@ -38,6 +54,17 @@ class Game {
       jishiId: map['jishiId'],
       description: map['description'],
       imageUrl: map['imageUrl'],
+      minPlayers: map['minPlayers'] ?? 2,
+      maxPlayers: map['maxPlayers'] ?? 4,
+      playTime: map['playTime'] ?? 60,
+      complexity: (map['complexity'] ?? 2).toDouble(),
+      categories: List<String>.from(map['categories'] ?? []),
+      mechanics: List<String>.from(map['mechanics'] ?? []),
+      scoringTypes:
+          (map['scoringTypes'] as List<dynamic>?)
+              ?.map((e) => ScoringType.fromMap(e))
+              .toList() ??
+          [],
     );
   }
 
@@ -53,7 +80,74 @@ class Game {
       'jishiId': jishiId,
       'description': description,
       'imageUrl': imageUrl,
+      'minPlayers': minPlayers,
+      'maxPlayers': maxPlayers,
+      'playTime': playTime,
+      'complexity': complexity,
+      'categories': categories,
+      'mechanics': mechanics,
+      'scoringTypes': scoringTypes.map((e) => e.toMap()).toList(),
     };
+  }
+
+  Game copyWith({
+    String? id,
+    String? storeId,
+    String? name,
+    String? type,
+    int? totalCount,
+    int? availableCount,
+    String? status,
+    String? bggId,
+    String? jishiId,
+    String? description,
+    String? imageUrl,
+    int? minPlayers,
+    int? maxPlayers,
+    int? playTime,
+    double? complexity,
+    List<String>? categories,
+    List<String>? mechanics,
+    List<ScoringType>? scoringTypes,
+  }) {
+    return Game(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      totalCount: totalCount ?? this.totalCount,
+      availableCount: availableCount ?? this.availableCount,
+      status: status ?? this.status,
+      bggId: bggId ?? this.bggId,
+      jishiId: jishiId ?? this.jishiId,
+      description: description ?? this.description,
+      imageUrl: imageUrl ?? this.imageUrl,
+      minPlayers: minPlayers ?? this.minPlayers,
+      maxPlayers: maxPlayers ?? this.maxPlayers,
+      playTime: playTime ?? this.playTime,
+      complexity: complexity ?? this.complexity,
+      categories: categories ?? this.categories,
+      mechanics: mechanics ?? this.mechanics,
+      scoringTypes: scoringTypes ?? this.scoringTypes,
+    );
+  }
+
+  GameDetail toDetail() {
+    return GameDetail(
+      id: id,
+      bggId: bggId,
+      jishiId: jishiId,
+      name: name,
+      description: description,
+      imageUrl: imageUrl,
+      minPlayers: minPlayers,
+      maxPlayers: maxPlayers,
+      playTime: playTime,
+      complexity: complexity,
+      categories: categories,
+      mechanics: mechanics,
+      scoringTypes: scoringTypes,
+    );
   }
 }
 
@@ -107,13 +201,12 @@ class GameDetail {
       rating: map['rating']?.toDouble(),
       categories: List<String>.from(map['categories'] ?? []),
       mechanics: List<String>.from(map['mechanics'] ?? []),
-      scoringTypes: (map['scoringTypes'] as List<dynamic>?)
+      scoringTypes:
+          (map['scoringTypes'] as List<dynamic>?)
               ?.map((e) => ScoringType.fromMap(e))
               .toList() ??
           [],
-      lastSyncedAt: map['lastSyncedAt'] != null
-          ? DateTime.parse(map['lastSyncedAt'])
-          : null,
+      lastSyncedAt: optionalDateTime(map['lastSyncedAt']),
     );
   }
 
@@ -132,7 +225,7 @@ class GameDetail {
       'categories': categories,
       'mechanics': mechanics,
       'scoringTypes': scoringTypes.map((e) => e.toMap()).toList(),
-      'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+      'lastSyncedAt': lastSyncedAt,
     };
   }
 
@@ -147,8 +240,8 @@ class GameDetail {
     if (playTime! < 60) return '$playTime分钟';
     final hours = playTime! ~/ 60;
     final minutes = playTime! % 60;
-    if (minutes == 0) return '${hours}小时';
-    return '${hours}小时${minutes}分钟';
+    if (minutes == 0) return '$hours小时';
+    return '$hours小时$minutes分钟';
   }
 
   String get complexityLabel {
@@ -172,7 +265,8 @@ class ScoringType {
     return ScoringType(
       type: map['type'] ?? 'score',
       label: map['label'] ?? '积分制',
-      fields: (map['fields'] as List<dynamic>?)
+      fields:
+          (map['fields'] as List<dynamic>?)
               ?.map((e) => ScoringField.fromMap(e))
               .toList() ??
           [],
@@ -206,22 +300,20 @@ class ScoringField {
       key: map['key'] ?? '',
       label: map['label'] ?? '',
       type: map['type'] ?? 'number',
-      options: map['options'] != null ? List<String>.from(map['options']) : null,
+      options: map['options'] != null
+          ? List<String>.from(map['options'])
+          : null,
     );
   }
 
   Map<String, dynamic> toMap() {
-    return {
-      'key': key,
-      'label': label,
-      'type': type,
-      'options': options,
-    };
+    return {'key': key, 'label': label, 'type': type, 'options': options};
   }
 }
 
 class GameRecord {
   final String id;
+  final String ownerId;
   final String sessionId;
   final String gameId;
   final String? gameName;
@@ -232,6 +324,7 @@ class GameRecord {
 
   GameRecord({
     required this.id,
+    required this.ownerId,
     required this.sessionId,
     required this.gameId,
     this.gameName,
@@ -244,13 +337,15 @@ class GameRecord {
   factory GameRecord.fromMap(Map<String, dynamic> map, String id) {
     return GameRecord(
       id: id,
+      ownerId: map['ownerId'] ?? '',
       sessionId: map['sessionId'] ?? '',
       gameId: map['gameId'] ?? '',
       gameName: map['gameName'],
-      date: map['date'] != null ? DateTime.parse(map['date']) : DateTime.now(),
+      date: dateTimeOrNow(map['date']),
       duration: map['duration'],
       scoringType: map['scoringType'] ?? 'score',
-      scores: (map['scores'] as List<dynamic>?)
+      scores:
+          (map['scores'] as List<dynamic>?)
               ?.map((e) => PlayerScore.fromMap(e))
               .toList() ??
           [],
@@ -259,10 +354,11 @@ class GameRecord {
 
   Map<String, dynamic> toMap() {
     return {
+      'ownerId': ownerId,
       'sessionId': sessionId,
       'gameId': gameId,
       'gameName': gameName,
-      'date': date.toIso8601String(),
+      'date': date,
       'duration': duration,
       'scoringType': scoringType,
       'scores': scores.map((e) => e.toMap()).toList(),
@@ -271,14 +367,14 @@ class GameRecord {
 }
 
 class PlayerScore {
-  final String oderId;
+  final String userId;
   final String? userName;
   final int score;
   final int rank;
   final Map<String, dynamic> details;
 
   PlayerScore({
-    required this.oderId,
+    required this.userId,
     this.userName,
     this.score = 0,
     this.rank = 0,
@@ -287,7 +383,7 @@ class PlayerScore {
 
   factory PlayerScore.fromMap(Map<String, dynamic> map) {
     return PlayerScore(
-      oderId: map['userId'] ?? '',
+      userId: map['userId'] ?? '',
       userName: map['userName'],
       score: map['score'] ?? 0,
       rank: map['rank'] ?? 0,
@@ -297,7 +393,7 @@ class PlayerScore {
 
   Map<String, dynamic> toMap() {
     return {
-      'userId': oderId,
+      'userId': userId,
       'userName': userName,
       'score': score,
       'rank': rank,
@@ -308,8 +404,10 @@ class PlayerScore {
 
 class GameBorrow {
   final String id;
-  final String oderId;
+  final String userId;
+  final String storeId;
   final String gameId;
+  final String? gameName;
   final String? sessionId;
   final DateTime borrowTime;
   final DateTime? returnTime;
@@ -317,8 +415,10 @@ class GameBorrow {
 
   GameBorrow({
     required this.id,
-    required this.oderId,
+    required this.userId,
+    required this.storeId,
     required this.gameId,
+    this.gameName,
     this.sessionId,
     required this.borrowTime,
     this.returnTime,
@@ -328,33 +428,48 @@ class GameBorrow {
   factory GameBorrow.fromMap(Map<String, dynamic> map, String id) {
     return GameBorrow(
       id: id,
-      oderId: map['userId'] ?? '',
+      userId: map['userId'] ?? '',
+      storeId: map['storeId'] ?? '',
       gameId: map['gameId'] ?? '',
+      gameName: map['gameName'],
       sessionId: map['sessionId'],
-      borrowTime: map['borrowTime'] != null
-          ? DateTime.parse(map['borrowTime'])
-          : DateTime.now(),
-      returnTime:
-          map['returnTime'] != null ? DateTime.parse(map['returnTime']) : null,
+      borrowTime: dateTimeOrNow(map['borrowTime']),
+      returnTime: optionalDateTime(map['returnTime']),
       status: map['status'] ?? 'borrowed',
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'userId': oderId,
+      'userId': userId,
+      'storeId': storeId,
       'gameId': gameId,
+      'gameName': gameName,
       'sessionId': sessionId,
-      'borrowTime': borrowTime.toIso8601String(),
-      'returnTime': returnTime?.toIso8601String(),
+      'borrowTime': borrowTime,
+      'returnTime': returnTime,
       'status': status,
     };
+  }
+
+  GameBorrow copyWith({DateTime? returnTime, String? status}) {
+    return GameBorrow(
+      id: id,
+      userId: userId,
+      storeId: storeId,
+      gameId: gameId,
+      gameName: gameName,
+      sessionId: sessionId,
+      borrowTime: borrowTime,
+      returnTime: returnTime ?? this.returnTime,
+      status: status ?? this.status,
+    );
   }
 }
 
 class RecommendationAnswer {
   final String id;
-  final String? oderId;
+  final String? userId;
   final String storeId;
   final int playerCount;
   final String gameType;
@@ -366,7 +481,7 @@ class RecommendationAnswer {
 
   RecommendationAnswer({
     required this.id,
-    this.oderId,
+    this.userId,
     required this.storeId,
     required this.playerCount,
     required this.gameType,
@@ -380,24 +495,21 @@ class RecommendationAnswer {
   factory RecommendationAnswer.fromMap(Map<String, dynamic> map, String id) {
     return RecommendationAnswer(
       id: id,
-      oderId: map['userId'],
+      userId: map['userId'],
       storeId: map['storeId'] ?? '',
       playerCount: map['playerCount'] ?? 3,
       gameType: map['gameType'] ?? 'strategy',
       duration: map['duration'] ?? 60,
       beginnerLevel: map['beginnerLevel'] ?? 'mixed',
       stylePreference: map['stylePreference'] ?? 'strategy',
-      recommendedGameIds:
-          List<String>.from(map['recommendedGameIds'] ?? []),
-      createdAt: map['createdAt'] != null
-          ? DateTime.parse(map['createdAt'])
-          : DateTime.now(),
+      recommendedGameIds: List<String>.from(map['recommendedGameIds'] ?? []),
+      createdAt: dateTimeOrNow(map['createdAt']),
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'userId': oderId,
+      'userId': userId,
       'storeId': storeId,
       'playerCount': playerCount,
       'gameType': gameType,
@@ -405,7 +517,7 @@ class RecommendationAnswer {
       'beginnerLevel': beginnerLevel,
       'stylePreference': stylePreference,
       'recommendedGameIds': recommendedGameIds,
-      'createdAt': createdAt.toIso8601String(),
+      'createdAt': createdAt,
     };
   }
 }

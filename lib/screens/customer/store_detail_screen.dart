@@ -4,11 +4,13 @@ import '../../config/theme.dart';
 import '../../models/game.dart';
 import '../../models/store.dart';
 import '../../providers/game_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
 import '../../widgets/seat_card.dart';
 import 'booking_screen.dart';
 import 'checkin_screen.dart';
 import 'games_screen.dart';
+import 'session_screen.dart';
 
 class StoreDetailScreen extends StatefulWidget {
   final Store store;
@@ -54,8 +56,11 @@ class _StoreDetailScreenState extends State<StoreDetailScreen> {
                             color: AppTheme.primaryColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.store,
-                              color: AppTheme.primaryColor, size: 30),
+                          child: const Icon(
+                            Icons.store,
+                            color: AppTheme.primaryColor,
+                            size: 30,
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -90,6 +95,46 @@ class _StoreDetailScreenState extends State<StoreDetailScreen> {
                   ],
                 ),
               ),
+            ),
+            Consumer2<StoreProvider, AuthProvider>(
+              builder: (context, stores, auth, _) {
+                Session? activeSession;
+                for (final session in stores.activeSessions) {
+                  if (session.userId == auth.user?.id &&
+                      session.storeId == widget.store.id) {
+                    activeSession = session;
+                    break;
+                  }
+                }
+                if (activeSession == null) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: ListTile(
+                    tileColor: AppTheme.successColor.withValues(alpha: 0.08),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    leading: const Icon(
+                      Icons.timer_outlined,
+                      color: AppTheme.successColor,
+                    ),
+                    title: const Text('当前消费进行中'),
+                    subtitle: Text('${activeSession.people} 人 · 点击继续'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SessionScreen(
+                          store: widget.store,
+                          session: activeSession!,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 24),
             Row(
@@ -231,9 +276,7 @@ class _StoreDetailScreenState extends State<StoreDetailScreen> {
               color: Colors.grey[200],
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Center(
-              child: Icon(Icons.casino, color: Colors.grey),
-            ),
+            child: const Center(child: Icon(Icons.casino, color: Colors.grey)),
           ),
           const SizedBox(height: 8),
           Text(

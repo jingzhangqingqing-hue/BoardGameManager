@@ -90,10 +90,7 @@ class FeeDisplay extends StatelessWidget {
             ),
           ],
         ),
-        Text(
-          value,
-          style: const TextStyle(fontWeight: FontWeight.w500),
-        ),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -138,7 +135,8 @@ class FeeBreakdown extends StatelessWidget {
       child: Column(
         children: [
           _buildRow('入场费', '¥${baseFee.toStringAsFixed(1)}'),
-          if (isOvertime) _buildRow('超时费', '¥${overtimeFee.toStringAsFixed(1)}'),
+          if (isOvertime)
+            _buildRow('超时费', '¥${overtimeFee.toStringAsFixed(1)}'),
           const Divider(),
           _buildRow('合计', '¥${total.toStringAsFixed(1)}', isBold: true),
         ],

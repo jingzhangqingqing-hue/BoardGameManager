@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyA74KcaYntseCdg6AkbWygICqmyKl3P2OI</string>
+	<key>GCM_SENDER_ID</key>
+	<string>291595201431</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.boardgameshop.boardgameShop</string>
+	<key>PROJECT_ID</key>
+	<string>boardgame-9ae8a</string>
+	<key>STORAGE_BUCKET</key>
+	<string>boardgame-9ae8a.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:291595201431:ios:88236bcc06c3e11d67f2d2</string>
+</dict>
+</plist>

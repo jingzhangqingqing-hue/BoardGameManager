@@ -21,9 +21,16 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<AuthProvider>(context, listen: false).signInAsGuest();
-      Provider.of<StoreProvider>(context, listen: false).loadStores();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final auth = context.read<AuthProvider>();
+      final stores = context.read<StoreProvider>();
+      if (!auth.isLoggedIn) {
+        await auth.signInAsGuest();
+      }
+      await stores.loadStores();
+      if (stores.currentStore == null && stores.stores.isNotEmpty) {
+        await stores.selectStore(stores.stores.first.id);
+      }
     });
   }
 
@@ -81,8 +88,10 @@ class _StoreListView extends StatelessWidget {
                 children: [
                   Icon(Icons.store_outlined, size: 64, color: Colors.grey[400]),
                   const SizedBox(height: 16),
-                  Text('暂无门店',
-                      style: TextStyle(color: Colors.grey[600], fontSize: 16)),
+                  Text(
+                    '暂无门店',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                  ),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => storeProvider.loadStores(),
@@ -131,14 +140,16 @@ class _StoreListView extends StatelessWidget {
               if (query.isEmpty) return;
               final stores = Provider.of<StoreProvider>(context, listen: false)
                   .stores
-                  .where((s) =>
-                      s.name.toLowerCase().contains(query) ||
-                      s.address.toLowerCase().contains(query))
+                  .where(
+                    (s) =>
+                        s.name.toLowerCase().contains(query) ||
+                        s.address.toLowerCase().contains(query),
+                  )
                   .toList();
               if (stores.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('未找到匹配的门店')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('未找到匹配的门店')));
                 return;
               }
               Navigator.push(
@@ -169,9 +180,7 @@ class _StoreCard extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => StoreDetailScreen(store: store),
-            ),
+            MaterialPageRoute(builder: (_) => StoreDetailScreen(store: store)),
           );
         },
         borderRadius: BorderRadius.circular(12),
@@ -189,7 +198,10 @@ class _StoreCard extends StatelessWidget {
                       color: AppTheme.primaryColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.store, color: AppTheme.primaryColor),
+                    child: const Icon(
+                      Icons.store,
+                      color: AppTheme.primaryColor,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -206,7 +218,10 @@ class _StoreCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           store.address,
-                          style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 14,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -225,15 +240,23 @@ class _StoreCard extends StatelessWidget {
                     if (store.phone != null) ...[
                       Icon(Icons.phone, size: 14, color: Colors.grey[600]),
                       const SizedBox(width: 4),
-                      Text(store.phone!,
-                          style: TextStyle(color: Colors.grey[600], fontSize: 13)),
+                      Text(
+                        store.phone!,
+                        style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                      ),
                       const SizedBox(width: 16),
                     ],
                     if (store.hours != null) ...[
-                      Icon(Icons.access_time, size: 14, color: Colors.grey[600]),
+                      Icon(
+                        Icons.access_time,
+                        size: 14,
+                        color: Colors.grey[600],
+                      ),
                       const SizedBox(width: 4),
-                      Text(store.hours!,
-                          style: TextStyle(color: Colors.grey[600], fontSize: 13)),
+                      Text(
+                        store.hours!,
+                        style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                      ),
                     ],
                   ],
                 ),

@@ -10,8 +10,10 @@ class GamesAdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final storeId =
-        Provider.of<StoreProvider>(context, listen: false).currentStore?.id;
+    final storeId = Provider.of<StoreProvider>(
+      context,
+      listen: false,
+    ).currentStore?.id;
 
     return Scaffold(
       appBar: AppBar(title: const Text('游戏管理')),
@@ -36,8 +38,10 @@ class _GamesListState extends State<_GamesList> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<GameProvider>(context, listen: false)
-          .loadGames(widget.storeId);
+      Provider.of<GameProvider>(
+        context,
+        listen: false,
+      ).loadGames(widget.storeId);
     });
   }
 
@@ -52,7 +56,9 @@ class _GamesListState extends State<_GamesList> {
 
         final totalCopies = games.fold<int>(0, (s, g) => s + g.totalCount);
         final borrowed = games.fold<int>(
-            0, (s, g) => s + (g.totalCount - g.availableCount));
+          0,
+          (s, g) => s + (g.totalCount - g.availableCount),
+        );
 
         return Column(
           children: [
@@ -109,11 +115,15 @@ class _GameTile extends StatelessWidget {
       child: ListTile(
         leading: const Icon(Icons.casino, color: AppTheme.primaryColor),
         title: Text(game.name),
-        subtitle: Text('${game.type} · 库存 ${game.availableCount}/${game.totalCount}'),
+        subtitle: Text(
+          '${game.type} · 库存 ${game.availableCount}/${game.totalCount}',
+        ),
         trailing: Text(
           borrowed > 0 ? '借出 $borrowed' : '全部在库',
           style: TextStyle(
-            color: borrowed > 0 ? AppTheme.secondaryColor : AppTheme.successColor,
+            color: borrowed > 0
+                ? AppTheme.secondaryColor
+                : AppTheme.successColor,
             fontSize: 12,
           ),
         ),
@@ -145,10 +155,14 @@ class _SummaryCard extends StatelessWidget {
           children: [
             Icon(icon, color: color),
             const SizedBox(height: 8),
-            Text(title, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+            ),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
       ),
